@@ -1,95 +1,103 @@
-# 🍳 레시피 믹스
+# 🍳 레시피 믹스 (Recipe Mix)
 
-내 레시피와 다른 사람의 레시피를 Gemini로 조합하고, 보유 재료에 맞게 레시피를 재구성하는 레시피 커뮤니티 (소프트웨어개발 3회차)
+**내 레시피와 다른 사람의 레시피를 AI(Gemini)가 조리법이 맞게 합쳐 주고, 가진 재료에 맞게 레시피를 바꿔 주는 레시피 커뮤니티**
 
-- **제출서 (제출물 1~4를 한 파일로):** [제출서.md](docs/제출서.md) ([docx](docs/제출서.docx))
-- 문서: [보고서](docs/보고서.md) ([docx](docs/보고서.docx)) · [AI 기능 설명](docs/AI기능설명.md) ([docx](docs/AI기능설명.docx)) · [검증 기록](docs/검증기록.md) · [요구사항](docs/요구사항.md)
-- 배포 URL: https://recipe-mix-65dy.onrender.com/
-- 기술 스택: Flask, Flask-Login, Flask-SQLAlchemy, Flask-WTF, Bootstrap 5, SQLite / PostgreSQL, Google Gemini API
+소프트웨어개발 3회차 (AI 기능이 들어간 웹서비스) · 경동대학교 소프트웨어학과 2221022 · 개인 개발 (2026.10.20 ~ 11.29)
 
-## UI 시안
+| | |
+|---|---|
+| 🌐 **배포 URL** | **https://recipe-mix-65dy.onrender.com/** (첫 접속은 30~60초 걸릴 수 있음) |
+| 📄 **최종 보고서** | [docs/보고서.md](docs/보고서.md) · [Word 파일](docs/보고서.docx): AI 기능 설명, 검증 기록, 테스트 결과 |
+| 👤 **체험용 계정** | jieun / minsu / soyeon (비밀번호 `demo1234`), 직접 회원가입도 가능 |
 
-[화면 시안·이미지·실행 안내](docs/ui-proposal/README.md) · [시안 ZIP 다운로드](docs/ui-proposal/recipe-mix-preview.zip?raw=true)
+| 레시피 둘러보기 | AI 레시피 믹스 | 보유 재료 추천 |
+|---|---|---|
+| ![첫 화면](docs/report/images/01-home.png) | ![AI 믹스](docs/report/images/04-mix.png) | ![보유 재료](docs/report/images/07-pantry.png) |
 
-변경 부분 형광펜 비교, 재료 자동완성, 카테고리·검색 필터 등을 확인할 수 있는 독립 시안입니다. 실제 Flask 앱에 적용하기 전 디자인 검토용입니다.
+## 과제 요구사항
+
+| 요구사항 | 이 프로젝트 | 위치 |
+|---|---|---|
+| Google Gemini API로 AI 기능 구현 | `google-generativeai` 패키지, `model.generate_content` 사용 | [`app/ai.py`](app/ai.py) 45·56번 줄 |
+| 실제 배포 | Render(웹 서버) + Neon(PostgreSQL) | https://recipe-mix-65dy.onrender.com/ |
+| 전체 코드 | 이 저장소 | |
+| AI 기능 설명 | 무엇을 Gemini로 했는지, 왜 AI가 필요했는지 | [보고서 5장](docs/보고서.md#5-ai-기능-설명) |
+| 검증 기록 | AI가 만든 초안과 직접 확인·수정한 내용 비교 (15건) | [보고서 8장](docs/보고서.md#8-검증-기록-ai가-만든-초안-vs-내가-확인수정한-것) |
+| 테스트 | 자동 테스트 114개 통과 (SQLite·PostgreSQL) | [`tests/`](tests) |
+
+## 주요 기능
+
+- **AI 레시피 믹스**: 내 레시피 + 다른 사람의 레시피 + 원하는 조합 → 새 레시피와 **원본에서 무엇을 왜 바꿨는지**(추가·제외·분량·순서). 확인하고 고친 뒤 저장, 원본 출처 표시
+- **보유 재료 추천**: 가진 재료로 만들 수 있는 레시피를 **가진 재료 비율이 높은 순**으로 찾고(일반 코드), 없는 재료는 AI가 **가진 재료로 대신하는 방법**을 제안. 자주 쓰는 재료는 저장해 두고 자동으로 사용
+- **레시피 커뮤니티**: 회원가입·로그인, 레시피 등록·수정·삭제, 좋아요·즐겨찾기, 띄어쓰기를 무시하는 검색, 최신순·인기순, 인분에 따라 재료량 자동 계산
+- **공공 레시피 1,151개**: 식품의약품안전처 '조리식품의 레시피 DB' API 연결. 재료 글을 이름·양·단위로 나눠 저장하고 영양 정보 표시
+
+### AI를 쓴 곳과 안 쓴 곳
+
+| Gemini가 하는 일 | 일반 코드가 하는 일 |
+|---|---|
+| 두 레시피의 재료 합치기, 양념이 과하지 않게 조절, 조리 순서 맞추기, 바꾼 이유 설명, 대체 재료 판단 | 검색·필터, 인기순, 보유 재료 후보 찾기와 순서, 인분별 재료량 계산, 권한 확인, 공공 레시피 변환 |
+
+AI 답은 JSON으로 받아 서버가 형식을 검사하고, 가지지 않은 대체 재료는 코드가 다시 확인해 '사야 해요'로 표시한다. API 키는 서버에서만 쓴다.
+
+## 실행 방법
+
+**Windows:** `start.cmd`를 더블클릭하면 가상환경 → 패키지 설치 → `.env` 확인 → 서버 실행 → 브라우저 열기까지 한 번에 된다.
+
+**직접 실행:**
+```
+git clone https://github.com/EHhwan/software.git recipe-mix
+cd recipe-mix
+python -m venv venv
+venv\Scripts\activate                 (Mac/Linux: source venv/bin/activate)
+pip install -r requirements.txt
+copy .env.example .env                (Mac/Linux: cp .env.example .env)
+python run.py                         → http://127.0.0.1:5000
+```
+
+`.env`에 넣는 값 (GitHub에는 올리지 않는다):
+
+| 이름 | 내용 |
+|---|---|
+| `GEMINI_API_KEY` | Google AI Studio에서 발급한 키 |
+| `SECRET_KEY` | 아무 긴 문자열 |
+| `FOODSAFETY_API_KEY` | (선택) 식품안전나라 인증키. 있으면 처음 켤 때 공공 레시피를 가져온다 |
+| `DATABASE_URL` | (선택) 비워 두면 SQLite 사용 |
+
+- 예시 데이터: `python seed_demo.py` (예시 사용자 3명, 레시피 6개)
+- Gemini 연결 확인: `python check_gemini.py`
+- 테스트: `python -m pytest tests -q`
+
+## 배포 (Render + Neon)
+
+- 웹 서버는 `render.yaml`로 Render에 만들고, DB는 만료 기간이 없는 Neon 무료 PostgreSQL을 쓴다.
+- Render 환경변수에 `GEMINI_API_KEY`, `FOODSAFETY_API_KEY`, `DATABASE_URL`(Neon 주소)을 직접 입력한다. `SECRET_KEY`는 Render가 자동으로 만든다.
+- 실행 명령: `gunicorn run:app --workers 1 --threads 4 --timeout 120` (AI 응답이 길면 1분 가까이 걸려서 120초로 늘림)
+- `git push` 하면 Render가 자동으로 다시 배포한다.
 
 ## 폴더 구조
+
 ```
-run.py               실행 파일 (python run.py / gunicorn run:app)
-check_gemini.py      Gemini API 키 연결 확인
+run.py                 실행 파일 (python run.py / gunicorn run:app)
 app/
-  __init__.py        앱 만들기 (설정, DB, 로그인, 오류 페이지)
-  config.py          환경변수 설정, DB 주소 (SQLite ↔ PostgreSQL)
-  models.py          테이블: 사용자, 레시피, 재료, 조리 순서, 좋아요, 출처
-  forms.py           회원가입·로그인 입력 검증
-  auth.py            회원가입, 로그인, 로그아웃
-  main.py            레시피 둘러보기(검색·카테고리·필터·정렬), 마이페이지
-  recipes.py         레시피 등록·수정·삭제·상세, 좋아요, 즐겨찾기, 공개 전환
-  mix.py             AI 레시피 믹스, AI 결과 미리보기·비교·저장
-  pantry.py          보유 재료 추천 (후보는 일반 코드, 대체·조정은 AI), 재료 자동완성
-  public_recipes.py  공공 레시피 가져오기 (식품의약품안전처 조리식품의 레시피 DB → 우리 레시피 형식)
-  ai.py              Gemini 프롬프트·호출·응답 검증 (서버에서만)
-  services.py        권한 확인, 좋아요 집계, 레시피 저장, AI 호출 제한
-  recipe_util.py     재료량 표시(4~5개, 1/2대), 폼 검증, 재료 이름 정리
-  templates/         화면 (Bootstrap + docs/ui-proposal 시안 디자인)
-  static/            style.css, app.js
-seed_demo.py         시연용 예시 사용자·레시피 넣기
-import_public_recipes.py  공공 레시피 직접 가져오기
-tests/               테스트
-docs/                요구사항, 검증 기록
-instance/            SQLite DB 파일 (자동 생성, GitHub에 올라가지 않음)
+  ai.py                Gemini 프롬프트·호출·응답 검사
+  mix.py               AI 레시피 믹스, 결과 미리보기·원본과 비교·저장
+  pantry.py            보유 재료 추천, 저장된 재료, 재료 자동완성
+  public_recipes.py    공공 레시피 가져오기 (재료 글 → 이름·양·단위)
+  main.py              둘러보기 (커뮤니티·공공, 검색·필터·정렬·페이지)
+  recipes.py           레시피 등록·수정·삭제·상세, 좋아요, 즐겨찾기
+  auth.py              회원가입, 로그인, 로그아웃
+  models.py            DB 테이블
+  templates/, static/  화면
+tests/                 자동 테스트 114개
+docs/
+  보고서.md / .docx    최종 보고서
+  요구사항.md          승인받은 주제와 요구사항
+  report/images/       화면 사진
+  참고/                상세 테스트 기록, 검증 체크리스트 등 개발 과정 자료
+  ui-proposal/         처음 만든 화면 시안
 ```
 
-## 간단 실행 (Windows)
-프로젝트 폴더의 **`start.cmd` 를 더블클릭**하면 가상환경 확인 → 패키지 설치 → `.env` 확인 → 서버 실행 → 브라우저 열기까지 한 번에 된다. 끄려면 검은 창에서 `Ctrl + C`.
+## 기술
 
-## 내 노트북에서 처음 설정하기 (Windows)
-1. 설치: Python 3.12 이상(설치할 때 "Add python.exe to PATH" 체크), Git, VS Code(+ Python 확장)
-2. 코드 받기
-   ```
-   git clone -b ccr-51585c03-aolzd2 https://github.com/EHhwan/software.git recipe-mix
-   cd recipe-mix
-   ```
-3. 가상환경 만들고 패키지 설치
-   ```
-   python -m venv venv
-   venv\Scripts\activate
-   pip install -r requirements.txt
-   ```
-   "스크립트를 실행할 수 없습니다" 오류가 나면 한 번만 `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`
-4. `.env.example` 을 복사해 이름을 `.env` 로 바꾸고 `GEMINI_API_KEY`, `SECRET_KEY` 입력
-5. 연결 확인: `python check_gemini.py` → "✅ Gemini 연결 성공"
-6. 실행: `python run.py` → http://127.0.0.1:5000
-7. 테스트: `python -m pytest tests -q`
-
-**시연용 예시 데이터:** `python seed_demo.py` → 예시 레시피 6개와 사용자 `jieun`, `minsu`, `soyeon`(비밀번호 `demo1234`)이 생긴다.
-AI 믹스는 '내 레시피'와 '다른 사람의 공개 레시피'가 하나씩 있어야 하니, 예시 사용자로 로그인하거나 직접 레시피를 등록한 뒤 써 본다.
-
-DB를 처음부터 다시 만들고 싶으면 서버를 끄고 `instance/recipe_mix.db` 를 지운 뒤 다시 실행한다.
-
-## 공공 레시피 (식품안전나라 OpenAPI)
-식품의약품안전처 **조리식품의 레시피 DB**(서비스 `COOKRCP01`, 약 1,100개)를 가져와 '공공 레시피'로 보여 준다.
-
-- 인증키: 식품안전나라 → 공공데이터 → '조리식품의 레시피 DB' → 인증키 신청. `.env` 에 `FOODSAFETY_API_KEY=키` (GitHub 에 올리지 않음)
-- 키가 있으면 서버를 켤 때 **공공 레시피가 하나도 없을 때만** 뒤에서 가져온다 (사이트는 그동안에도 사용 가능)
-- 직접 가져오기: `python import_public_recipes.py` (시험: `--limit 20`, 원본 저장: `--save rows.json`). 이미 있는 레시피는 건너뛴다
-- 재료 나누는 방식을 고치면 `PARSER_VERSION` 을 올린다. 서버를 켤 때 예전 방식으로 저장된 레시피를 자동으로 다시 정리한다 (직접: `--refresh`). 좋아요·즐겨찾기는 그대로
-- 재료 글('연두부 75g(3/4모), 소금 약간')을 이름·양·단위로 나누고, 괄호 안이 개·큰술 같은 단위면 그쪽을 쓴다
-- 원본에 조리 시간이 없어 '시간 정보 없음'으로 표시하고, 대신 1회 제공량 영양 정보(열량·나트륨 등)를 보여 준다
-- 레시피 둘러보기는 **커뮤니티 레시피 / 공공 레시피** 두 칸으로 나눈다. 공공 레시피가 1,000개가 넘어 한 목록에 섞으면 회원 레시피가 묻히기 때문. 검색어는 두 칸에 같이 적용되고, 다른 칸에도 결과가 있으면 알려 준다
-- 실제 API 응답 30개(`tests/data/cookrcp01_real30.json`)로 재료 나누기를 검사한다 (`1⅓작은술` 같은 특수 분수, `황태(채) 15g(10개)` 같은 괄호 두 개 등)
-- 보유 재료 추천의 후보, AI 레시피 믹스의 '다른 사람의 레시피'로 쓸 수 있다
-
-## 배포 (Render)
-`render.yaml` 에 웹 서비스·환경변수 설정이 들어 있어 Blueprint 로 만든다. DB는 만료 기간이 없는 **Neon(무료 PostgreSQL)** 을 쓴다.
-
-1. render.com 에 **GitHub 계정으로 로그인**
-2. 오른쪽 위 **New → Blueprint** → 이 저장소(`software`) 연결 → 브랜치 `ccr-51585c03-aolzd2` 선택
-3. 화면에 나오는 `GEMINI_API_KEY` 칸에 AI Studio 키 입력 → **Apply** (나머지 SECRET_KEY·DB 주소는 자동)
-4. 몇 분 뒤 `https://recipe-mix-xxxx.onrender.com` 주소로 접속
-
-- 시작할 때 예시 레시피가 자동으로 들어간다(`SEED_DEMO=1`). 로그인: jieun / minsu / soyeon, 비밀번호 demo1234
-- 코드를 `git push` 하면 Render 가 자동으로 다시 배포한다.
-- 무료 플랜은 15분 동안 접속이 없으면 잠들어, 다음 첫 접속이 30~60초 걸린다. **데모데이에는 발표 전에 미리 한 번 열어 둔다.**
-- 무료 PostgreSQL 은 일정 기간이 지나면 만료될 수 있다. Render 대시보드에서 만료일을 확인하고 데모데이와 겹치지 않게 한다.
-- 로컬에서 PostgreSQL 로 테스트: `TEST_DATABASE_URL=postgresql://... python -m pytest tests -q`
+Python · Flask (Flask-Login, Flask-SQLAlchemy, Flask-WTF) · SQLite / PostgreSQL · Bootstrap 5 · Google Gemini API (`gemini-3.6-flash`) · 식품안전나라 OpenAPI · Render · Neon

@@ -132,6 +132,12 @@ def ai_error_message(err):
         return "네트워크의 보안 인증서 문제로 AI에 연결하지 못했어요. 학교·회사 네트워크라면 다른 네트워크(휴대폰 핫스팟 등)에서 시도해 주세요."
     if "api_key" in text or "api key" in text:
         return "AI 연결 설정(API 키)에 문제가 있어요. 관리자에게 알려 주세요."
+    if "503" in text or "overloaded" in text or "unavailable" in text:
+        return "AI 서버가 지금 붐벼요. 1~2분 뒤 다시 시도해 주세요."
+    if "deadline" in text or "timed out" in text or "timeout" in text:
+        return "AI 답이 너무 오래 걸려 멈췄어요. 다시 시도해 주세요."
+    if "finish_reason" in text or "safety" in text or "quick accessor" in text:
+        return "AI가 이번 요청에는 답을 만들지 못했어요. 조건을 조금 바꿔 다시 시도해 주세요."
     if "json" in text or "형식" in text or "없어요" in text or "비었" in text:
         return "AI 답의 형식이 올바르지 않아 보여 드릴 수 없어요. 다시 시도해 주세요."
     return "AI가 지금 응답하지 않아요. 잠시 뒤 다시 시도해 주세요."

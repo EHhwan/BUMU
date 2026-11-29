@@ -8,10 +8,16 @@ AI 가 하는 일은 두 가지다.
 AI 답은 그대로 믿지 않고 validate_* 에서 형식·범위를 검사한 뒤에만 화면에 보여 준다.
 """
 import json
+import logging
 import os
+import time
 
 DEFAULT_MODEL = "gemini-3.6-flash"  # gemini-2.0-flash 는 서비스 종료됨. 모델명이 바뀌면 .env 의 GEMINI_MODEL 로 바꾼다
 TIMEOUT_SEC = 60                    # 레시피 생성은 답이 길어 시간이 걸린다
+# 잠깐 생기는 서버 쪽 오류(과부하·내부 오류)는 한 번만 다시 시도한다. 시간 초과는 다시 하면 배포 서버 제한(120초)을 넘으므로 제외
+TRANSIENT_ERRORS = ("503", "500", "overloaded", "unavailable", "internal error", "try again")
+RETRY_WAIT_SEC = 2
+log = logging.getLogger(__name__)
 
 CHANGE_TYPES = {"add": "추가", "remove": "제외", "quantity": "분량 변경", "order": "순서 변경", "keep": "유지"}
 UNIT_GUIDE = "g, ml, 개, 공기, 대, 장, 쪽, 큰술, 작은술, 컵, 약간, 적당량"
@@ -51,18 +57,26 @@ def _get_model():
 
 
 def ask(prompt, **generation_config):
-    """프롬프트 하나를 보내고 응답 텍스트를 돌려준다. 실패하면 AIUnavailable."""
-    try:
-        res = _get_model().generate_content(
-            prompt,
-            generation_config=generation_config or None,
-            request_options={"timeout": TIMEOUT_SEC},
-        )
-        return res.text
-    except AIUnavailable:
-        raise
-    except Exception as e:  # 네트워크 오류, 시간 초과, 사용량 제한(429), 안전 차단 등
-        raise AIUnavailable(str(e)) from e
+    """프롬프트 하나를 보내고 응답 텍스트를 돌려준다. 실패하면 AIUnavailable.
+    실패하면 실제 원인을 서버 로그(Render Logs)에 남긴다. 화면에는 쉬운 안내 문구만 보여 주기 때문이다."""
+    for attempt in (1, 2):
+        try:
+            res = _get_model().generate_content(
+                prompt,
+                generation_config=generation_config or None,
+                request_options={"timeout": TIMEOUT_SEC},
+            )
+            return res.text
+        except AIUnavailable:
+            raise
+        except Exception as e:  # 네트워크 오류, 시간 초과, 사용량 제한(429), 과부하(503), 안전 차단 등
+            message = f"{type(e).__name__}: {e}"
+            if attempt == 1 and any(t in message.lower() for t in TRANSIENT_ERRORS):
+                log.warning("Gemini 일시 오류, %d초 뒤 다시 시도: %s", RETRY_WAIT_SEC, message[:300])
+                time.sleep(RETRY_WAIT_SEC)
+                continue
+            log.warning("Gemini 호출 실패: %s", message[:500])
+            raise AIUnavailable(message) from e
 
 
 def ask_json(prompt):

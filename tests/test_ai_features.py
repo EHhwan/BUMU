@@ -107,7 +107,8 @@ def test_mix_rejects_others_private_or_own_as_other(client, app, two, make_recip
 
 
 @pytest.mark.parametrize("exc,message", [(RuntimeError("429 Resource has been exhausted (quota)"), "사용량 한도"),
-                                         (TimeoutError("deadline"), "응답하지 않아요")])
+                                         (TimeoutError("deadline"), "오래 걸려"),
+                                         (ConnectionError("connection reset"), "응답하지 않아요")])
 def test_mix_ai_failure_shows_message(client, app, two, fake_ai, exc, message):
     fake_ai(exc=exc)
     login(client)
@@ -298,3 +299,42 @@ def test_clear_all_pantry_items_only_mine(app, client, make_user):
     res = client.post("/pantry/saved/clear", follow_redirects=True)
     assert "저장된 재료 8개를 모두 지웠어요" in res.get_data(as_text=True)
     assert _saved(app, uid) == [] and _saved(app, other) == ["버터"]  # 다른 사람 것은 그대로
+
+
+# ---------- Gemini 일시 오류: 한 번 다시 시도, 원인 기록 ----------
+class _FlakyModel:
+    """처음 몇 번은 오류, 그다음은 정상 답"""
+    def __init__(self, errors, answer):
+        self.errors, self.answer, self.calls = list(errors), answer, 0
+
+    def generate_content(self, prompt, **_kw):
+        self.calls += 1
+        if self.errors:
+            raise self.errors.pop(0)
+        return type("R", (), {"text": json.dumps(self.answer, ensure_ascii=False)})()
+
+
+def test_retry_once_on_overloaded(monkeypatch):
+    m = _FlakyModel([RuntimeError("503 The model is overloaded. Please try again later.")], ADAPT_ANSWER)
+    monkeypatch.setattr(ai, "_model", m)
+    monkeypatch.setattr(ai, "RETRY_WAIT_SEC", 0)
+    assert ai.ask_json("프롬프트")["title"] == ADAPT_ANSWER["title"]
+    assert m.calls == 2  # 한 번 실패 → 한 번 더 시도해서 성공
+
+
+def test_no_retry_on_timeout_and_messages(monkeypatch, caplog):
+    from app.services import ai_error_message
+    m = _FlakyModel([RuntimeError("504 Deadline Exceeded"), RuntimeError("x")], ADAPT_ANSWER)
+    monkeypatch.setattr(ai, "_model", m)
+    with pytest.raises(ai.AIUnavailable) as e:
+        ai.ask("프롬프트")
+    assert m.calls == 1  # 시간 초과는 다시 하지 않는다 (배포 서버 120초 제한)
+    assert "오래 걸려" in ai_error_message(e.value)
+    assert "Gemini 호출 실패" in caplog.text  # 실제 원인이 서버 로그에 남는다
+    assert "붐벼요" in ai_error_message(RuntimeError("503 The model is overloaded"))
+    m2 = _FlakyModel([RuntimeError("503 overloaded"), RuntimeError("503 overloaded")], ADAPT_ANSWER)
+    monkeypatch.setattr(ai, "_model", m2)
+    monkeypatch.setattr(ai, "RETRY_WAIT_SEC", 0)
+    with pytest.raises(ai.AIUnavailable):
+        ai.ask("프롬프트")
+    assert m2.calls == 2  # 다시 시도는 한 번만

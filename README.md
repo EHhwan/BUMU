@@ -8,7 +8,7 @@
 |---|---|
 | 🌐 **배포 URL** | **https://recipe-mix-65dy.onrender.com/** (첫 접속은 30~60초 걸릴 수 있음) |
 | 📄 **최종 보고서** | [docs/보고서.md](docs/보고서.md) · [Word 파일](docs/보고서.docx): AI 기능 설명, 검증 기록, 테스트 결과 |
-| 👤 **체험용 계정** | jieun / minsu / soyeon (비밀번호 `demo1234`), 직접 회원가입도 가능 |
+| 👤 **사용 방법** | 회원가입(아이디·닉네임·비밀번호)만 하면 바로 사용할 수 있음. 둘러보기는 로그인 없이 가능 |
 
 | 레시피 둘러보기 | AI 레시피 믹스 | 보유 재료 추천 |
 |---|---|---|
@@ -64,7 +64,7 @@ python run.py                         → http://127.0.0.1:5000
 | `FOODSAFETY_API_KEY` | (선택) 식품안전나라 인증키. 있으면 처음 켤 때 공공 레시피를 가져온다 |
 | `DATABASE_URL` | (선택) 비워 두면 SQLite 사용 |
 
-- 예시 데이터: `python seed_demo.py` (예시 사용자 3명, 레시피 6개)
+- 예시 데이터: `python seed_demo.py` (내 컴퓨터에서 개발할 때만 쓰는 예시 사용자 3명, 레시피 6개)
 - Gemini 연결 확인: `python check_gemini.py`
 - 테스트: `python -m pytest tests -q`
 

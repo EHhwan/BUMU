@@ -15,8 +15,9 @@ ORIGIN_FILTERS = {"all": "모든 레시피", "user": "직접 작성", "ai": "AI�
 # 둘러보기는 두 칸으로 나눈다: 회원이 올린 레시피(직접 작성 + AI) / 공공 레시피(식품의약품안전처, 1,000개 이상)
 # 한 목록에 섞으면 공공 레시피가 페이지 대부분을 차지해 커뮤니티 레시피가 묻히기 때문이다.
 SOURCES = {"community": "커뮤니티 레시피", "public": "공공 레시피"}
-# 정렬: '만들어 봤어요' 후기 기준이 먼저, 좋아요(보기에 맛있어 보임)는 그 다음
-SORTS = {"latest": "최신순", "made": "만들어 본 순", "rating": "별점순", "popular": "좋아요순"}
+# 정렬: 인기순은 '만들어 봤어요' 후기(수 + 평균 별점, 적은 후기는 보정)로 매긴다. 좋아요(보기에 맛있어 보임)는 따로
+SORTS = {"latest": "최신순", "popular": "인기순", "made": "만들어 본 순", "likes": "좋아요순"}
+SORT_ALIASES = {"rating": "popular"}  # 예전 주소(?sort=rating)도 인기순으로
 
 
 def _escape_like(text):
@@ -73,6 +74,7 @@ def index():
     if max_time not in TIME_FILTERS or source == "public":
         max_time = 0  # 공공 레시피에는 조리 시간 정보가 없다
     sort = request.args.get("sort", "latest")
+    sort = SORT_ALIASES.get(sort, sort)
     if sort not in SORTS:
         sort = "latest"
 
@@ -81,11 +83,13 @@ def index():
     if sort == "made":
         n, score = review_order_columns()
         stmt = stmt.order_by(n.desc(), score.desc(), like_count_column().desc(), Recipe.created_at.desc(), Recipe.id.desc())
-    elif sort == "rating":
-        # 후기가 있는 레시피 먼저, 그 안에서 베이즈 평균(후기가 적으면 보통 점수 쪽으로 당김) 순
-        n, score = review_order_columns()
-        stmt = stmt.order_by((n > 0).desc(), score.desc(), n.desc(), Recipe.created_at.desc(), Recipe.id.desc())
     elif sort == "popular":
+        # 인기 점수 = 베이즈 평균: (별점 합 + 3 × 3.5) / (후기 수 + 3). 후기가 1~2개뿐이면 보통 점수(3.5) 쪽으로
+        # 당겨지므로, 별 5점 하나짜리가 4.6점 20개짜리보다 위로 가지 않는다. 후기가 있는 레시피가 먼저.
+        n, score = review_order_columns()
+        stmt = stmt.order_by((n > 0).desc(), score.desc(), n.desc(), like_count_column().desc(),
+                             Recipe.created_at.desc(), Recipe.id.desc())
+    elif sort == "likes":
         stmt = stmt.order_by(like_count_column().desc(), Recipe.created_at.desc(), Recipe.id.desc())
     elif source == "public":
         stmt = stmt.order_by(Recipe.id)  # 공공 레시피는 한꺼번에 들어와 등록 시각이 같으므로 원본 순서대로

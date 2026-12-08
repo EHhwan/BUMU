@@ -127,7 +127,7 @@ def test_browse_search_filter_sort(client, app, make_user, make_recipe):
     assert titles("/?time=15") == ["들기름 국수"]
     assert titles("/?origin=ai") == ["100% 버섯전"]
     assert titles("/?origin=user") == ["김치볶음밥", "들기름 국수"]
-    page = client.get("/?sort=popular").get_data(as_text=True)
+    page = client.get("/?sort=likes").get_data(as_text=True)
     assert page.index(">100% 버섯전</a>") < page.index(">들기름 국수</a>") < page.index(">김치볶음밥</a>")  # 좋아요 2 > 1 > 0
     assert "조건에 맞는 레시피가 없어요" in client.get("/?q=없는요리").get_data(as_text=True)
 

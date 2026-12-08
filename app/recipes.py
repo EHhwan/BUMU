@@ -1,10 +1,14 @@
 """레시피 등록 · 수정 · 삭제 · 상세 · 좋아요 · 즐겨찾기 · 공개 전환 · '만들어 봤어요' 후기"""
-from flask import Blueprint, abort, flash, jsonify, make_response, redirect, render_template, request, url_for
+import secrets
+
+from flask import (Blueprint, abort, current_app, flash, jsonify, make_response, redirect, render_template, request,
+                   url_for)
 from flask_login import current_user, login_required
 
 from .auth import _safe_next
 from .extensions import db
 from .models import CATEGORIES, AIDraft, Bookmark, Like, Recipe, Review, ReviewPhoto
+from . import storage
 from .photos import PhotoError, prepare_photo
 from .recipe_util import parse_recipe_form
 from .seo import recipe_seo
@@ -187,17 +191,33 @@ def review(recipe_id):
         v = Review(recipe_id=r.id, user_id=current_user.id)
         db.session.add(v)
     v.rating, v.comment = rating, comment
+    old_key = v.photo_key
     if prepared:
         data, w, h = prepared
-        if v.photo:
-            v.photo.data, v.photo.width, v.photo.height = data, w, h
-        else:
-            v.photo = ReviewPhoto(data=data, width=w, height=h)
+        if storage.enabled():  # 배포: 외부 저장소(Cloudinary)에 올리고 주소만 저장
+            db.session.flush()
+            try:
+                v.photo_url, v.photo_key = storage.upload(data, f"review-{v.id}-{secrets.token_hex(4)}")
+            except storage.StorageError as e:
+                db.session.rollback()
+                current_app.logger.warning("후기 사진 업로드 실패: %s", e)
+                flash("사진을 올리지 못했어요. 잠시 뒤 다시 시도해 주세요. (후기는 저장되지 않았어요)", "danger")
+                return redirect(back)
+            v.photo = None  # 예전에 DB 에 저장한 사진이 있으면 정리
+        else:  # 개발·테스트: DB 에 저장
+            if v.photo:
+                v.photo.data, v.photo.width, v.photo.height = data, w, h
+            else:
+                v.photo = ReviewPhoto(data=data, width=w, height=h)
+            v.photo_url = v.photo_key = None
         v.has_photo = True
-    elif request.form.get("remove_photo") and v.photo:
+    elif request.form.get("remove_photo") and v.has_photo:
         v.photo = None
+        v.photo_url = v.photo_key = None
         v.has_photo = False
     db.session.commit()
+    if old_key and old_key != v.photo_key:  # 바꾸거나 지운 예전 사진은 저장소에서도 지운다
+        storage.delete(old_key)
     flash("‘만들어 봤어요’ 후기를 남겼어요. 고마워요!" if is_new else "후기를 고쳤어요.", "success")
     return redirect(back)
 
@@ -216,8 +236,10 @@ def review_delete(recipe_id):
         v = db.session.scalar(db.select(Review).where(Review.recipe_id == r.id, Review.user_id == current_user.id))
         if v is None:
             abort(404)
+    key = v.photo_key
     db.session.delete(v)
     db.session.commit()
+    storage.delete(key)
     flash("후기를 지웠어요.", "info")
     return redirect(url_for("recipes.detail", recipe_id=r.id) + "#reviews")
 
@@ -226,9 +248,13 @@ def review_delete(recipe_id):
 def review_photo(review_id):
     """후기 사진. 공개 레시피(또는 내 레시피)의 후기 사진만 보여 준다."""
     v = db.session.get(Review, review_id)
-    if v is None or not v.has_photo or v.photo is None:
+    if v is None or not v.has_photo:
         abort(404)
     visible_recipe_or_404(v.recipe_id)
+    if v.photo_url:  # 외부 저장소에 있는 사진은 그 주소로 보낸다
+        return redirect(v.photo_url)
+    if v.photo is None:
+        abort(404)
     etag = f"rv{v.id}-{int(v.updated_at.timestamp())}"
     if request.if_none_match.contains(etag):
         return "", 304

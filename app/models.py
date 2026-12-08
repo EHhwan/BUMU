@@ -2,6 +2,7 @@
 import json
 from datetime import datetime, timezone
 
+from flask import url_for
 from flask_login import UserMixin
 from werkzeug.security import check_password_hash, generate_password_hash
 
@@ -240,12 +241,23 @@ class Review(db.Model):
     rating = db.Column(db.Integer, nullable=False)              # 1~5
     comment = db.Column(db.String(300), nullable=False, default="")
     has_photo = db.Column(db.Boolean, nullable=False, default=False)
+    photo_url = db.Column(db.String(500))   # 외부 저장소(Cloudinary)에 올린 사진 주소
+    photo_key = db.Column(db.String(200))   # 저장소 안의 이름 (사진을 바꾸거나 지울 때 씀)
     created_at = db.Column(db.DateTime, nullable=False, default=utcnow, index=True)
     updated_at = db.Column(db.DateTime, nullable=False, default=utcnow, onupdate=utcnow)
 
     user = db.relationship("User")
     recipe = db.relationship("Recipe")
     photo = db.relationship("ReviewPhoto", uselist=False, cascade="all, delete-orphan", passive_deletes=True)
+
+    @property
+    def photo_src(self):
+        """화면에 쓸 사진 주소: 외부 저장소 주소, 예전처럼 DB 에 저장한 사진이면 우리 서버 주소, 없으면 None"""
+        if self.photo_url:
+            return self.photo_url
+        if self.has_photo:
+            return url_for("recipes.review_photo", review_id=self.id)
+        return None
 
 
 class ReviewPhoto(db.Model):

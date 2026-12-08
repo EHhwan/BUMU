@@ -2,7 +2,7 @@
 import json
 from datetime import timedelta
 
-from flask import abort
+from flask import abort, url_for
 from flask_login import current_user
 from sqlalchemy import func
 
@@ -63,19 +63,20 @@ PRIOR_WEIGHT = 3
 
 
 def review_stats(recipe_ids):
-    """레시피 id → {count: 만들어 본 사람 수, avg: 평균 별점, photo: 대표 사진 후기 id (최근 사진)}"""
+    """레시피 id → {count: 만들어 본 사람 수, avg: 평균 별점, photo_url: 대표 사진 주소 (가장 최근 사진)}"""
     if not recipe_ids:
         return {}
     rows = db.session.execute(
         db.select(Review.recipe_id, func.count(), func.avg(Review.rating))
         .where(Review.recipe_id.in_(recipe_ids)).group_by(Review.recipe_id)).all()
-    stats = {rid: {"count": n, "avg": round(float(avg), 1), "photo": None} for rid, n, avg in rows}
+    stats = {rid: {"count": n, "avg": round(float(avg), 1), "photo_url": None} for rid, n, avg in rows}
     photos = db.session.execute(
-        db.select(Review.recipe_id, Review.id).where(Review.recipe_id.in_(list(stats)), Review.has_photo.is_(True))
+        db.select(Review.recipe_id, Review.id, Review.photo_url)
+        .where(Review.recipe_id.in_(list(stats)), Review.has_photo.is_(True))
         .order_by(Review.updated_at.desc(), Review.id.desc())).all()
-    for rid, review_id in photos:
-        if stats[rid]["photo"] is None:
-            stats[rid]["photo"] = review_id
+    for rid, review_id, url in photos:
+        if stats[rid]["photo_url"] is None:
+            stats[rid]["photo_url"] = url or url_for("recipes.review_photo", review_id=review_id)
     return stats
 
 

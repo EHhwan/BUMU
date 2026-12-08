@@ -32,6 +32,13 @@ def _upgrade_schema():
             conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_recipes_external_id ON recipes (external_id)"))
         if "extra_info" not in cols:
             conn.execute(text("ALTER TABLE recipes ADD COLUMN extra_info TEXT"))
+    # 후기 사진을 외부 저장소로 옮기면서 생긴 칸. 이미 쓰던 reviews 표에 칸만 더하므로 기존 후기·사진은 그대로다.
+    review_cols = {c["name"] for c in inspect(db.engine).get_columns("reviews")}
+    with db.engine.begin() as conn:
+        if "photo_url" not in review_cols:
+            conn.execute(text("ALTER TABLE reviews ADD COLUMN photo_url VARCHAR(500)"))
+        if "photo_key" not in review_cols:
+            conn.execute(text("ALTER TABLE reviews ADD COLUMN photo_key VARCHAR(200)"))
 
 
 @event.listens_for(Engine, "connect")
@@ -127,7 +134,7 @@ def create_app(overrides=None):
 
     @app.errorhandler(413)
     def too_large(_e):
-        flash("파일이 너무 커요. 사진은 10MB까지 올릴 수 있어요.", "danger")
+        flash("파일이 너무 커요. 사진은 5MB까지 올릴 수 있어요.", "danger")
         return redirect(request.referrer or url_for("main.index"))
 
     @app.errorhandler(403)

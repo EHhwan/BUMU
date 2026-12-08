@@ -102,7 +102,7 @@
             {% endfor %}
           </div>
         </fieldset>
-        <label class="form-label mt-3" for="review-photo">만든 요리 사진 <span class="rm-muted rm-small">(선택, 10MB까지)</span></label>
+        <label class="form-label mt-3" for="review-photo">만든 요리 사진 <span class="rm-muted rm-small">(선택, JPG·PNG·WEBP, 5MB까지)</span></label>
         <input class="form-control" type="file" id="review-photo" name="photo" accept="image/jpeg,image/png,image/webp">
         {% if my_review and my_review.has_photo %}
         <label class="rm-check mt-2"><input type="checkbox" name="remove_photo" value="1"> 올린 사진 지우기</label>
@@ -127,7 +127,7 @@
       <ul class="rm-review-list">
         {% for v in reviews %}
         <li class="rm-review">
-          {% if v.has_photo %}<a class="rm-review-photo" href="{{ url_for('recipes.review_photo', review_id=v.id) }}" target="_blank" rel="noopener"><img src="{{ url_for('recipes.review_photo', review_id=v.id) }}" alt="{{ v.user.nickname }}님이 만든 {{ r.title }}" loading="lazy"></a>{% endif %}
+          {% if v.photo_src %}<a class="rm-review-photo" href="{{ v.photo_src }}" target="_blank" rel="noopener"><img src="{{ v.photo_src }}" alt="{{ v.user.nickname }}님이 만든 {{ r.title }}" loading="lazy"></a>{% endif %}
           <div class="rm-review-body">
             <div class="rm-review-top">{{ stars(v.rating) }}<strong>{{ v.user.nickname }}</strong>{% if v.user_id == r.author_id %}<span class="rm-badge rm-badge-neutral">작성자</span>{% endif %}<span class="rm-small rm-muted">{{ v.updated_at|kst }}</span></div>
             {% if v.comment %}<p>{{ v.comment }}</p>{% endif %}

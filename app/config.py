@@ -27,8 +27,11 @@ class Config:
     REMEMBER_COOKIE_HTTPONLY = True
     REMEMBER_COOKIE_SAMESITE = "Lax"
 
-    # 후기 사진 업로드 크기 제한 (사진 10MB + 글자). 넘으면 413 → 안내 문구
-    MAX_CONTENT_LENGTH = 12 * 1024 * 1024
+    # 후기 사진 업로드 크기 제한 (사진 5MB + 글자). 넘으면 413 → 안내 문구
+    MAX_CONTENT_LENGTH = 6 * 1024 * 1024
+    # 후기 사진 저장소 (Cloudinary). 'cloudinary://API_KEY:API_SECRET@CLOUD_NAME' 형식, Cloudinary 대시보드에 그대로 나온다.
+    # 비워 두면 사진을 DB 에 저장한다 (개발·테스트용). Render 에서는 이 값을 넣어 외부 저장소에 보관한다.
+    CLOUDINARY_URL = os.environ.get("CLOUDINARY_URL", "").strip()
     # 사이트 주소 (예: https://recipe-mix-65dy.onrender.com). 검색용 대표 주소·공유 미리보기·사이트 지도에 쓴다.
     # 코드에 적지 않고 환경변수로 받으며, 비워 두면 요청이 들어온 주소를 그대로 쓴다.
     SITE_URL = os.environ.get("SITE_URL", "").strip().rstrip("/")

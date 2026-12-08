@@ -183,12 +183,13 @@ def test_sort_by_made_and_rating(app, client, make_user, make_recipe):
 
     made = titles(client.get("/?sort=made").get_data(as_text=True))
     assert made == ["별4 여럿", "별2 둘", "별5 하나", "후기 없음"]
-    rating = titles(client.get("/?sort=rating").get_data(as_text=True))
-    # 별 5점 1개보다 4.4점 5개가 위, 후기 없는 레시피는 맨 아래
-    assert rating == ["별4 여럿", "별5 하나", "별2 둘", "후기 없음"]
-    page = client.get("/?sort=rating").get_data(as_text=True)
-    assert "만들어 본 순" in page and "별점순" in page and "좋아요순" in page
-    assert "4.4" in page  # 카드에 평균 별점
+    popular = titles(client.get("/?sort=popular").get_data(as_text=True))
+    # 인기순: 별 5점 1개보다 4.4점 5개가 위 (후기가 적으면 보정), 후기 없는 레시피는 맨 아래
+    assert popular == ["별4 여럿", "별5 하나", "별2 둘", "후기 없음"]
+    assert titles(client.get("/?sort=rating").get_data(as_text=True)) == popular  # 예전 주소도 인기순
+    page = client.get("/?sort=popular").get_data(as_text=True)
+    assert "인기순" in page and "만들어 본 순" in page and "좋아요순" in page and "별점순" not in page
+    assert "만들어 본 사람 <b>5</b>명 · " in page and "<b>4.4</b>" in page  # 카드 문구
 
 
 def test_home_shows_weekly_ranking_first(app, client, make_user, make_recipe):

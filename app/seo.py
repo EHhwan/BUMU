@@ -67,9 +67,11 @@ def recipe_seo(r, review, reviews):
         parts.append(f"실제로 만들어 본 사람 {review['count']}명, 평균 {review['avg']}점.")
     description = _cut(" ".join(p for p in parts if p), DESC_MAX) or DEFAULT_DESCRIPTION
 
-    photo_id = review.get("photo") if review else None
-    image = (abs_url("recipes.review_photo", review_id=photo_id) if photo_id
-             else abs_url("static", filename=DEFAULT_IMAGE))
+    photo = review.get("photo_url") if review else None
+    if photo:
+        image = photo if photo.startswith("http") else site_url() + photo  # 외부 저장소 주소는 그대로
+    else:
+        image = abs_url("static", filename=DEFAULT_IMAGE)
 
     jsonld = None
     if r.is_public:  # 비공개 레시피는 검색에 내보내지 않는다

@@ -119,8 +119,8 @@ def test_dashboard_only_for_admin(app, client, make_user, day):
     r = client.get("/stats", headers=BROWSER)
     html = r.get_data(as_text=True)
     assert r.status_code == 200
-    assert "방문 통계" in html and "최근 30일" in html and "12.08 (화)" in html
-    assert stat(app, day["d"])["views"] == 1  # 브라우저로 연 첫 화면 1번만. 통계 화면 자체는 세지 않는다
+    assert "방문 통계" in html and "최근 30일" in html
+    assert stat(app, day["d"]) is None  # 관리자가 연 화면과 통계 화면은 세지 않는다
 
 
 def test_manifest_service_worker_offline(client):
@@ -152,3 +152,32 @@ def test_admin_usernames_from_env(monkeypatch):
     monkeypatch.delenv("ADMIN_USERNAMES")
     importlib.reload(config)
     assert config.Config.ADMIN_USERNAMES == set()
+
+
+def test_admin_browser_is_not_counted_even_after_logout(app, make_user, day):
+    make_user(username="boss01", nickname="운영자")
+    app.config["ADMIN_USERNAMES"] = {"boss01"}
+    admin = app.test_client()
+    login(admin, "boss01")
+    admin.get("/", headers=BROWSER)
+    assert admin.get_cookie("rm_staff").value == "1"  # 관리자 브라우저 표시
+    admin.get("/pantry", headers=BROWSER)
+    admin.get("/app", headers=BROWSER)
+    assert admin.post("/stats/installed").get_json() == {"ok": True, "counted": False}
+    admin.post("/logout")
+    admin.get("/", headers=BROWSER)              # 로그아웃한 뒤에도 같은 브라우저는 세지 않는다
+    assert stat(app, day["d"]) is None
+
+    other = app.test_client()                    # 다른 사람은 그대로 센다
+    other.get("/", headers=BROWSER)
+    other.get("/app", headers=BROWSER)
+    assert stat(app, day["d"]) == {"views": 1, "visitors": 1, "new_visitors": 1, "app_opens": 1, "installs": 0}
+
+
+def test_server_start_does_not_create_demo_accounts(monkeypatch):
+    """예시 계정(비밀번호가 공개된 demo1234)이 배포 서버를 켤 때 다시 생기지 않아야 한다."""
+    import pathlib
+    src = (pathlib.Path(__file__).resolve().parent.parent / "run.py").read_text(encoding="utf-8")
+    assert "seed_demo" not in src.replace("seed_demo.py", "")
+    yml = (pathlib.Path(__file__).resolve().parent.parent / "render.yaml").read_text(encoding="utf-8")
+    assert "SEED_DEMO" not in yml

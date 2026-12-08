@@ -19,6 +19,7 @@ from .models import AICall, DailyStat, Recipe, User, Visitor, utcnow
 bp = Blueprint("stats", __name__)
 
 COOKIE = "rm_vid"
+STAFF_COOKIE = "rm_staff"  # 관리자로 로그인한 적 있는 브라우저 표시. 로그아웃한 뒤에도 이 브라우저는 세지 않는다
 COOKIE_DAYS = 365
 BOT_UA = re.compile(r"bot|crawl|spider|slurp|preview|headless|python|curl|wget|monitor|uptime|render/|lighthouse",
                     re.I)
@@ -67,14 +68,26 @@ def _countable(response):
             and request.endpoint not in SKIP_ENDPOINTS and not BOT_UA.search(request.user_agent.string or ""))
 
 
+def _is_staff():
+    return request.cookies.get(STAFF_COOKIE) == "1" or is_admin()
+
+
+def _mark_staff(response):
+    if is_admin() and request.cookies.get(STAFF_COOKIE) != "1":
+        response.set_cookie(STAFF_COOKIE, "1", max_age=COOKIE_DAYS * 86400, httponly=True, samesite="Lax",
+                            secure=current_app.config.get("SESSION_COOKIE_SECURE", False))
+
+
 def _valid_vid(value):
     return bool(value) and len(value) == 32 and all(c in "0123456789abcdef" for c in value)
 
 
 @bp.after_app_request
 def count_visit(response):
-    """페이지를 연 횟수와 방문자 수를 센다. 통계가 실패해도 화면은 그대로 보낸다."""
-    if not _countable(response):
+    """페이지를 연 횟수와 방문자 수를 센다. 통계가 실패해도 화면은 그대로 보낸다.
+    관리자(ADMIN_USERNAMES)와 관리자로 로그인한 적 있는 브라우저는 세지 않는다."""
+    _mark_staff(response)
+    if not _countable(response) or _is_staff():
         return response
     vid = request.cookies.get(COOKIE)
     new_cookie = not _valid_vid(vid)
@@ -101,7 +114,7 @@ def count_visit(response):
 @bp.route("/app")
 def app_start():
     """홈 화면 아이콘으로 열면 여기로 온다 (manifest 의 start_url). 센 뒤 첫 화면으로 보낸다."""
-    if not BOT_UA.search(request.user_agent.string or ""):
+    if not BOT_UA.search(request.user_agent.string or "") and not _is_staff():
         try:
             _add(today_kst(), app_opens=1)
             db.session.commit()
@@ -114,6 +127,8 @@ def app_start():
 @bp.route("/stats/installed", methods=["POST"])
 @csrf.exempt  # 숫자 하나만 더하는 요청이고, 같은 방문자는 한 번만 센다
 def installed():
+    if _is_staff():
+        return jsonify(ok=True, counted=False)
     vid = request.cookies.get(COOKIE)
     if not _valid_vid(vid):
         return jsonify(ok=False), 400

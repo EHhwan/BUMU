@@ -4,7 +4,18 @@
 {%- if name == 'people' %}<circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/>
 {%- elif name == 'clock' %}<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>
 {%- elif name == 'heart' %}<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>
+{%- elif name == 'pan' %}<circle cx="10" cy="13.5" r="6.5"/><path d="M15 8.6 21 4"/>
 {%- endif %}</svg>
+{%- endmacro %}
+
+{# 별 다섯 개 (채운 별 / 빈 별). 화면 읽기 프로그램에는 '별점 4.5점' 으로 읽힌다 #}
+{% macro stars(value, cls='') -%}
+<span class="rm-stars {{ cls }}" role="img" aria-label="별점 {{ value }}점">{% for i in range(1, 6) %}<span class="{{ 'on' if value >= i - 0.25 else ('half' if value >= i - 0.75 else '') }}" aria-hidden="true">★</span>{% endfor %}</span>
+{%- endmacro %}
+
+{# '만들어 봤어요' 요약: ★4.5 · 12명 #}
+{% macro made(review) -%}
+{% if review and review.count %}<span class="rm-meta-item rm-made" title="실제로 만들어 본 사람 {{ review.count }}명, 평균 {{ review.avg }}점"><span class="rm-made-star" aria-hidden="true">★</span><span><span class="rm-sr-only">평균 별점 </span><b>{{ review.avg }}</b> · {{ review.count }}명<span class="rm-sr-only"> 만들어 봤어요</span></span></span>{% endif %}
 {%- endmacro %}
 
 {# 인분 · 시간 · 좋아요: 진한 숫자 + 연한 단위 #}
@@ -28,7 +39,7 @@
 {%- endmacro %}
 
 {# 레시피 카드 #}
-{% macro recipe_card(r, likes, liked, marked, show_visibility=False) %}
+{% macro recipe_card(r, likes, liked, marked, show_visibility=False, reviews=None) %}
 <article class="rm-card">
   <div class="rm-kind">
     <span>{{ r.category }}</span>
@@ -40,13 +51,32 @@
   <h3><a href="{{ url_for('recipes.detail', recipe_id=r.id) }}">{{ r.title }}</a></h3>
   {% if r.description %}<p class="rm-desc">{{ r.description }}</p>{% endif %}
   <div class="rm-author">{{ r.author.nickname }}</div>
-  <div class="rm-meta">{{ meta(r, likes.get(r.id, 0), r.id in liked) }}{{ bookmark_button(r, r.id in marked) }}</div>
+  <div class="rm-meta">{{ made((reviews or {}).get(r.id)) }}{{ meta(r, likes.get(r.id, 0), r.id in liked) }}{{ bookmark_button(r, r.id in marked) }}</div>
 </article>
 {% endmacro %}
 
-{% macro recipe_grid(recipes, likes, liked, marked, show_visibility=False) %}
+{# 첫 화면 순위 카드: 후기 사진(없으면 로고 그림) + 순위 + 만들어 본 사람 #}
+{% macro rank_card(r, rank, review, like_count) %}
+<article class="rm-rank-card">
+  <a href="{{ url_for('recipes.detail', recipe_id=r.id) }}" class="rm-rank-photo" tabindex="-1" aria-hidden="true">
+    {% if review and review.photo %}<img src="{{ url_for('recipes.review_photo', review_id=review.photo) }}" alt="" loading="lazy">
+    {% else %}<span class="rm-rank-empty">{{ icon('pan') }}</span>{% endif %}
+    <span class="rm-rank-no">{{ rank }}</span>
+  </a>
+  <div class="rm-rank-body">
+    <div class="rm-kind"><span>{{ r.category }}</span>{% if r.is_ai %}<span class="rm-badge rm-badge-ai">{{ r.origin_label }}</span>{% endif %}</div>
+    <h3><a href="{{ url_for('recipes.detail', recipe_id=r.id) }}">{{ r.title }}</a></h3>
+    <div class="rm-meta">
+      {% if review and review.count %}{{ stars(review.avg) }}<span class="rm-small"><b>{{ review.avg }}</b> · {{ review.count }}명이 만들어 봤어요</span>
+      {% else %}<span class="rm-small rm-muted">아직 후기가 없어요 · 좋아요 {{ like_count }}</span>{% endif %}
+    </div>
+  </div>
+</article>
+{% endmacro %}
+
+{% macro recipe_grid(recipes, likes, liked, marked, show_visibility=False, reviews=None) %}
 <div class="rm-grid">
-  {% for r in recipes %}{{ recipe_card(r, likes, liked, marked, show_visibility) }}{% endfor %}
+  {% for r in recipes %}{{ recipe_card(r, likes, liked, marked, show_visibility, reviews) }}{% endfor %}
   {{ caller() if caller and not recipes }}
 </div>
 {% endmacro %}

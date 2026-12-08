@@ -1,11 +1,14 @@
-"""레시피 등록 · 수정 · 삭제 · 상세 · 좋아요 · 즐겨찾기 · 공개 전환"""
-from flask import Blueprint, abort, flash, jsonify, redirect, render_template, request, url_for
+"""레시피 등록 · 수정 · 삭제 · 상세 · 좋아요 · 즐겨찾기 · 공개 전환 · '만들어 봤어요' 후기"""
+from flask import Blueprint, abort, flash, jsonify, make_response, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
 from .auth import _safe_next
 from .extensions import db
-from .models import CATEGORIES, AIDraft, Bookmark, Like, Recipe
+from .models import CATEGORIES, AIDraft, Bookmark, Like, Recipe, Review, ReviewPhoto
+from .photos import PhotoError, prepare_photo
 from .recipe_util import parse_recipe_form
+from .seo import recipe_seo
+from .stats import is_admin
 from .services import apply_recipe_data, card_context, own_recipe_or_403, save_draft_as_recipe, toggle, visible_recipe_or_404
 
 bp = Blueprint("recipes", __name__, url_prefix="/recipes")
@@ -70,8 +73,14 @@ def new():
 def detail(recipe_id):
     r = visible_recipe_or_404(recipe_id)
     ctx = card_context([r])
+    reviews = db.session.scalars(db.select(Review).where(Review.recipe_id == r.id)
+                                 .order_by(Review.has_photo.desc(), Review.updated_at.desc()).limit(60)).all()
+    mine = (db.session.scalar(db.select(Review).where(Review.recipe_id == r.id, Review.user_id == current_user.id))
+            if current_user.is_authenticated else None)
     return render_template("recipes/detail.html", r=r, like_count=ctx["likes"].get(r.id, 0),
                            liked=r.id in ctx["liked"], marked=r.id in ctx["marked"],
+                           review=ctx["reviews"].get(r.id), reviews=reviews, my_review=mine,
+                           seo=recipe_seo(r, ctx["reviews"].get(r.id), reviews),
                            is_owner=current_user.is_authenticated and r.author_id == current_user.id)
 
 
@@ -146,3 +155,85 @@ def compare(recipe_id):
     result = {"title": r.title, "servings": r.servings, "cook_time_min": r.cook_time_min}
     return render_template("ai/compare.html", changes=info["changes"], sources=sources, result=result,
                            back_url=url_for("recipes.detail", recipe_id=r.id), back_label="레시피로 돌아가기", draft=None)
+
+
+# ---------- '만들어 봤어요' 후기 (별점 · 사진 · 한 줄 후기) ----------
+
+@bp.post("/<int:recipe_id>/review")
+@login_required
+def review(recipe_id):
+    """후기 쓰기·고치기. 한 사람은 한 레시피에 하나만 (다시 쓰면 고쳐진다). 내 레시피도 직접 만들어 봤다면 쓸 수 있다."""
+    r = visible_recipe_or_404(recipe_id)
+    back = url_for("recipes.detail", recipe_id=r.id) + "#reviews"
+    rating = request.form.get("rating", type=int)
+    comment = (request.form.get("comment") or "").strip()
+    if rating not in (1, 2, 3, 4, 5):
+        flash("별점을 1~5점 중에서 골라 주세요.", "danger")
+        return redirect(back)
+    if len(comment) > 300:
+        flash("후기는 300자까지 쓸 수 있어요.", "danger")
+        return redirect(back)
+    photo = request.files.get("photo")
+    prepared = None
+    if photo and photo.filename:
+        try:
+            prepared = prepare_photo(photo)
+        except PhotoError as e:
+            flash(str(e), "danger")
+            return redirect(back)
+    v = db.session.scalar(db.select(Review).where(Review.recipe_id == r.id, Review.user_id == current_user.id))
+    is_new = v is None
+    if is_new:
+        v = Review(recipe_id=r.id, user_id=current_user.id)
+        db.session.add(v)
+    v.rating, v.comment = rating, comment
+    if prepared:
+        data, w, h = prepared
+        if v.photo:
+            v.photo.data, v.photo.width, v.photo.height = data, w, h
+        else:
+            v.photo = ReviewPhoto(data=data, width=w, height=h)
+        v.has_photo = True
+    elif request.form.get("remove_photo") and v.photo:
+        v.photo = None
+        v.has_photo = False
+    db.session.commit()
+    flash("‘만들어 봤어요’ 후기를 남겼어요. 고마워요!" if is_new else "후기를 고쳤어요.", "success")
+    return redirect(back)
+
+
+@bp.post("/<int:recipe_id>/review/delete")
+@login_required
+def review_delete(recipe_id):
+    """내 후기 지우기, 또는 관리자가 부적절한 후기 지우기 (review_id 로 지정)"""
+    r = visible_recipe_or_404(recipe_id)
+    review_id = request.form.get("review_id", type=int)
+    if review_id and is_admin():
+        v = db.session.get(Review, review_id)
+        if v is None or v.recipe_id != r.id:
+            abort(404)
+    else:
+        v = db.session.scalar(db.select(Review).where(Review.recipe_id == r.id, Review.user_id == current_user.id))
+        if v is None:
+            abort(404)
+    db.session.delete(v)
+    db.session.commit()
+    flash("후기를 지웠어요.", "info")
+    return redirect(url_for("recipes.detail", recipe_id=r.id) + "#reviews")
+
+
+@bp.route("/reviews/<int:review_id>/photo.jpg")
+def review_photo(review_id):
+    """후기 사진. 공개 레시피(또는 내 레시피)의 후기 사진만 보여 준다."""
+    v = db.session.get(Review, review_id)
+    if v is None or not v.has_photo or v.photo is None:
+        abort(404)
+    visible_recipe_or_404(v.recipe_id)
+    etag = f"rv{v.id}-{int(v.updated_at.timestamp())}"
+    if request.if_none_match.contains(etag):
+        return "", 304
+    resp = make_response(v.photo.data)
+    resp.mimetype = "image/jpeg"
+    resp.set_etag(etag)
+    resp.headers["Cache-Control"] = "public, max-age=86400"
+    return resp

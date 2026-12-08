@@ -1,13 +1,29 @@
 {% extends "base.html" %}
-{% from "_macros.html" import recipe_grid, empty with context %}
-{% block title %}레시피 둘러보기 · {{ SERVICE_NAME }}{% endblock %}
+{% from "_macros.html" import recipe_grid, rank_card, empty with context %}
+{% block title %}{{ SERVICE_NAME }} · 실제로 만들어 본 사람들이 고른 레시피와 AI 레시피 조합{% endblock %}
+{% block robots %}{% if filtered %}<meta name="robots" content="noindex, follow">{% endif %}{% endblock %}
 
 {% block content %}
+{% if front and top %}
+<section class="rm-rank" aria-labelledby="rank-title">
+  <div class="rm-rank-head">
+    <div>
+      <div class="rm-eyebrow">레시피 믹스 · 실제로 만들어 본 사람들이 고른 레시피</div>
+      <h1 id="rank-title">이번 주 인기 레시피</h1>
+      <p>최근 7일 동안 ‘만들어 봤어요’ 후기가 많은 순서예요. 후기 수가 같으면 별점, 좋아요 순으로 정해요.</p>
+    </div>
+    <a class="rm-btn rm-btn-secondary" href="{{ url_with(sort='made') }}">전체 순위 보기 <span aria-hidden="true">→</span></a>
+  </div>
+  <div class="rm-rank-grid">
+    {% for r in top %}{{ rank_card(r, loop.index, reviews.get(r.id), likes.get(r.id, 0)) }}{% endfor %}
+  </div>
+</section>
+{% endif %}
 {% if not filtered and page.page == 1 and filters.source == 'community' %}
 <section class="rm-hero">
   <div>
-    <div class="rm-eyebrow">레시피 믹스 · 매일의 요리</div>
-    <h1>익숙한 레시피에서,<br>새로운 한 끼로.</h1>
+    <div class="rm-eyebrow">직접 섞어 보기</div>
+    {% if front and top %}<h2 class="rm-hero-title">익숙한 레시피에서,<br>새로운 한 끼로.</h2>{% else %}<h1>익숙한 레시피에서,<br>새로운 한 끼로.</h1>{% endif %}
     <p>내 요리에 다른 사람의 아이디어를 더해 보세요.<br>두 레시피의 재료와 조리법을 함께 살펴 새로운 조합을 제안합니다.</p>
     <div class="rm-actions">
       <a class="rm-btn" href="{{ url_for('mix.index') }}">레시피 조합하기 <span aria-hidden="true">↗</span></a>
@@ -88,13 +104,14 @@
     <p class="rm-small rm-muted mb-0">식품안전나라 ‘조리식품의 레시피 DB’에서 가져온 레시피예요. 원본에 조리 시간이 없어 시간 조건은 쓸 수 없어요. AI 레시피 믹스와 보유 재료 추천에도 쓸 수 있어요.</p>
     {% endif %}
     <noscript><button class="rm-btn rm-btn-secondary">적용</button></noscript>
-    {% if filtered %}<a class="rm-btn rm-btn-quiet" href="{{ url_for('main.index', source=filters.source if filters.source == 'public' else None, sort=filters.sort if filters.sort == 'popular' else None) }}">검색·필터 초기화</a>{% endif %}
+    {% if filtered %}<a class="rm-btn rm-btn-quiet" href="{{ url_for('main.index', source=filters.source if filters.source == 'public' else None, sort=filters.sort if filters.sort != 'latest' else None) }}">검색·필터 초기화</a>{% endif %}
   </form>
 </div>
 
 <div class="rm-tabs" aria-label="정렬">
-  <a href="{{ url_with(sort='latest') }}" class="{{ 'active' if filters.sort == 'latest' }}" {{ 'aria-current=true' if filters.sort == 'latest' }}>최신순</a>
-  <a href="{{ url_with(sort='popular') }}" class="{{ 'active' if filters.sort == 'popular' }}" {{ 'aria-current=true' if filters.sort == 'popular' }}>인기순</a>
+  {% for key, label in sorts.items() %}
+  <a href="{{ url_with(sort=key) }}" class="{{ 'active' if filters.sort == key }}" {{ 'aria-current=true' if filters.sort == key }}>{{ label }}</a>
+  {% endfor %}
   <span class="rm-count">{{ page.total }}개</span>
 </div>
 
@@ -107,7 +124,7 @@
 </a>
 {% endif %}
 
-{% call recipe_grid(recipes, likes, liked, marked) %}
+{% call recipe_grid(recipes, likes, liked, marked, reviews=reviews) %}
   {% if filters.source == 'public' and not filtered %}
     {{ empty("아직 가져온 공공 레시피가 없어요.", "관리자가 식품안전나라 인증키를 설정하면 서버를 켤 때 자동으로 가져와요.") }}
   {% elif filtered %}

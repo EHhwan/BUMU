@@ -4,8 +4,8 @@ from flask_login import current_user, login_required
 from sqlalchemy import func, or_
 
 from .extensions import db
-from .models import CATEGORIES, Bookmark, Ingredient, Like, Recipe
-from .services import card_context
+from .models import CATEGORIES, Bookmark, Ingredient, Recipe
+from .services import card_context, like_count_column, popular_this_week, review_order_columns
 
 bp = Blueprint("main", __name__)
 
@@ -15,6 +15,8 @@ ORIGIN_FILTERS = {"all": "모든 레시피", "user": "직접 작성", "ai": "AI�
 # 둘러보기는 두 칸으로 나눈다: 회원이 올린 레시피(직접 작성 + AI) / 공공 레시피(식품의약품안전처, 1,000개 이상)
 # 한 목록에 섞으면 공공 레시피가 페이지 대부분을 차지해 커뮤니티 레시피가 묻히기 때문이다.
 SOURCES = {"community": "커뮤니티 레시피", "public": "공공 레시피"}
+# 정렬: '만들어 봤어요' 후기 기준이 먼저, 좋아요(보기에 맛있어 보임)는 그 다음
+SORTS = {"latest": "최신순", "made": "만들어 본 순", "rating": "별점순", "popular": "좋아요순"}
 
 
 def _escape_like(text):
@@ -70,13 +72,21 @@ def index():
     max_time = request.args.get("time", 0, type=int)
     if max_time not in TIME_FILTERS or source == "public":
         max_time = 0  # 공공 레시피에는 조리 시간 정보가 없다
-    sort = "popular" if request.args.get("sort") == "popular" else "latest"
+    sort = request.args.get("sort", "latest")
+    if sort not in SORTS:
+        sort = "latest"
 
     stmt = _browse_query(source, q, category, max_time, origin)
-    if sort == "popular":
-        # 인기순은 좋아요 수 기준으로 계산한다 (AI 사용 안 함)
-        like_count = db.select(func.count(Like.user_id)).where(Like.recipe_id == Recipe.id).correlate(Recipe).scalar_subquery()
-        stmt = stmt.order_by(like_count.desc(), Recipe.created_at.desc(), Recipe.id.desc())
+    # 순위는 모두 일반 코드로 계산한다 (AI 사용 안 함)
+    if sort == "made":
+        n, score = review_order_columns()
+        stmt = stmt.order_by(n.desc(), score.desc(), like_count_column().desc(), Recipe.created_at.desc(), Recipe.id.desc())
+    elif sort == "rating":
+        # 후기가 있는 레시피 먼저, 그 안에서 베이즈 평균(후기가 적으면 보통 점수 쪽으로 당김) 순
+        n, score = review_order_columns()
+        stmt = stmt.order_by((n > 0).desc(), score.desc(), n.desc(), Recipe.created_at.desc(), Recipe.id.desc())
+    elif sort == "popular":
+        stmt = stmt.order_by(like_count_column().desc(), Recipe.created_at.desc(), Recipe.id.desc())
     elif source == "public":
         stmt = stmt.order_by(Recipe.id)  # 공공 레시피는 한꺼번에 들어와 등록 시각이 같으므로 원본 순서대로
     else:
@@ -90,10 +100,13 @@ def index():
     totals = {"community": _count(_browse_query("community", q, category, 0, "all")),
               "public": _count(_browse_query("public", q, category, 0, "all"))}
     filters = {"q": q, "category": category, "time": max_time, "origin": origin, "sort": sort, "source": source}
+    filtered = bool(q or category != "전체" or max_time or origin != "all")
+    # 첫 화면(검색·필터 없이 처음 연 화면)에는 '이번 주 인기 레시피'를 맨 위에 보여 준다
+    front = not filtered and page.page == 1 and source == "community" and sort == "latest"
+    top = popular_this_week() if front else []
     return render_template("index.html", page=page, recipes=page.items, filters=filters, sources=SOURCES, totals=totals,
-                           categories=CATEGORIES, time_filters=TIME_FILTERS, origin_filters=ORIGIN_FILTERS,
-                           filtered=bool(q or category != "전체" or max_time or origin != "all"),
-                           **card_context(page.items))
+                           categories=CATEGORIES, time_filters=TIME_FILTERS, origin_filters=ORIGIN_FILTERS, sorts=SORTS,
+                           filtered=filtered, front=front, top=top, **card_context(list(page.items) + list(top)))
 
 
 @bp.route("/me")

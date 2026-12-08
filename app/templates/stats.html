@@ -21,6 +21,7 @@
       <dt>회원가입</dt><dd>{{ '{:,}'.format(p.signups) }}</dd>
       <dt>레시피 등록 (AI 포함)</dt><dd>{{ '{:,}'.format(p.recipes) }}</dd>
       <dt>AI 사용</dt><dd>{{ '{:,}'.format(p.ai_calls) }}</dd>
+      <dt>만들어 봤어요 후기 (사진)</dt><dd>{{ '{:,}'.format(p.reviews) }} ({{ '{:,}'.format(p.photo_reviews) }})</dd>
     </dl>
   </section>
   {% endfor %}

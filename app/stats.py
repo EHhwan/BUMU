@@ -14,7 +14,7 @@ from flask_login import current_user
 from sqlalchemy import func, text
 
 from .extensions import csrf, db
-from .models import AICall, DailyStat, Recipe, User, Visitor, utcnow
+from .models import AICall, DailyStat, Recipe, Review, User, Visitor, utcnow
 
 bp = Blueprint("stats", __name__)
 
@@ -199,6 +199,8 @@ def _period(start):
         "signups": count(User, User.created_at >= since),
         "recipes": count(Recipe, Recipe.created_at >= since, Recipe.origin != "public"),
         "ai_calls": count(AICall, AICall.at >= since),
+        "reviews": count(Review, Review.created_at >= since),
+        "photo_reviews": count(Review, Review.created_at >= since, Review.has_photo.is_(True)),
     }
 
 

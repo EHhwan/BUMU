@@ -581,3 +581,63 @@ mark.rm-ink { background: linear-gradient(transparent 30%, var(--rm-mint-tint) 3
 @media (max-width: 1023px) { .rm-stat-grid { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 575px) { .rm-stat-grid { grid-template-columns: 1fr; } }
 .rm-install:not([hidden]) ~ .rm-toast { bottom: 112px; }
+
+/* ---------- 만들어 봤어요: 별점 · 후기 ---------- */
+.rm-stars { display: inline-flex; gap: 1px; color: var(--rm-line); font-size: 14px; line-height: 1; letter-spacing: 0; }
+.rm-stars span { position: relative; display: inline-block; }
+.rm-stars .on { color: var(--rm-star); }
+.rm-stars .half::before { content: "★"; position: absolute; left: 0; top: 0; width: 50%; overflow: hidden; color: var(--rm-star); }
+.rm-stars-lg { font-size: 22px; }
+.rm-made .rm-made-star { color: var(--rm-star); font-size: 15px; line-height: 1; }
+.rm-made b { color: var(--rm-ink); }
+.rm-made-summary { display: inline-flex; align-items: center; gap: 8px; margin-top: 12px; padding: 6px 12px; border-radius: 999px;
+  background: var(--rm-ochre-tint); color: var(--rm-ochre-text); font-size: 14px; text-decoration: none; }
+.rm-made-summary:hover { color: var(--rm-ink); background: #f5e6bd; }
+.rm-made-summary b { color: var(--rm-ink); }
+.rm-reviews { margin-top: 40px; padding-top: 24px; border-top: 1px solid var(--rm-line); scroll-margin-top: 80px; }
+.rm-reviews-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+.rm-reviews-head h2 { margin: 0 0 4px; }
+.rm-reviews-score { display: grid; justify-items: end; gap: 2px; }
+.rm-reviews-score b { font-size: 36px; line-height: 1; color: var(--rm-display); font-variant-numeric: tabular-nums; }
+.rm-reviews-score span:last-child { font-size: 13px; color: var(--rm-muted); }
+.rm-review-form { background: var(--rm-surface); border: 1px solid var(--rm-line); border-radius: var(--rm-r-lg); padding: 16px 20px; }
+.rm-review-form fieldset { border: 0; padding: 0; margin: 0; }
+.rm-review-form legend { font-size: 16px; font-weight: 600; color: var(--rm-ink); margin-bottom: 8px; }
+.rm-star-input { display: inline-flex; flex-direction: row-reverse; gap: 2px; }
+.rm-star-input input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.rm-star-input label { font-size: 34px; line-height: 1; color: var(--rm-line); cursor: pointer; padding: 2px; transition: color .1s; }
+.rm-star-input label:hover, .rm-star-input label:hover ~ label,
+.rm-star-input input:checked ~ label { color: var(--rm-star); }
+.rm-star-input input:focus-visible + label { outline: 2px solid var(--rm-primary); outline-offset: 2px; border-radius: 4px; }
+.rm-check { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--rm-muted); }
+.rm-review-list { list-style: none; padding: 0; margin: 20px 0 0; display: grid; gap: 12px; }
+.rm-review { display: flex; gap: 16px; padding: 16px; background: var(--rm-surface); border: 1px solid var(--rm-line); border-radius: var(--rm-r-lg); }
+.rm-review-photo { flex: none; width: 120px; height: 120px; border-radius: var(--rm-r-md); overflow: hidden; background: var(--rm-card); }
+.rm-review-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.rm-review-body { flex: 1; min-width: 0; }
+.rm-review-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.rm-review-top strong { color: var(--rm-ink); font-size: 15px; }
+.rm-review-body p { margin: 8px 0 0; color: var(--rm-body); white-space: pre-line; word-break: break-word; }
+@media (max-width: 575px) { .rm-review { flex-direction: column; } .rm-review-photo { width: 100%; height: 220px; } }
+
+/* ---------- 첫 화면: 이번 주 인기 레시피 ---------- */
+.rm-rank { padding: 16px 0 32px; }
+.rm-rank-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+.rm-rank-head h1 { font-size: 48px; line-height: 1.1; letter-spacing: -.04em; margin: 8px 0 8px; }
+.rm-rank-head p { color: var(--rm-muted); margin: 0; }
+.rm-rank-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+.rm-rank-card { background: var(--rm-surface); border: 1px solid var(--rm-line); border-radius: var(--rm-r-lg); overflow: hidden; box-shadow: var(--rm-shadow-sm); display: flex; flex-direction: column; transition: box-shadow .15s, transform .15s; }
+.rm-rank-card:hover { box-shadow: var(--rm-shadow-md); transform: translateY(-2px); }
+.rm-rank-photo { position: relative; display: block; aspect-ratio: 4 / 3; background: var(--rm-card); }
+.rm-rank-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.rm-rank-empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--rm-disabled); background: linear-gradient(135deg, var(--rm-peach-tint), var(--rm-lavender-tint)); }
+.rm-rank-empty svg { width: 64px; height: 64px; }
+.rm-rank-no { position: absolute; left: 12px; top: 12px; min-width: 36px; height: 36px; border-radius: 10px; background: var(--rm-primary); color: #fff; font-weight: 700; display: grid; place-items: center; font-size: 18px; }
+.rm-rank-body { padding: 14px 16px 16px; display: grid; gap: 6px; }
+.rm-rank-body h3 { font-size: 18px; margin: 0; line-height: 1.35; }
+.rm-rank-body h3 a { color: var(--rm-ink); text-decoration: none; }
+.rm-rank-body .rm-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.rm-rank-body .rm-kind { display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: var(--rm-caption); }
+.rm-hero-title { font-size: 44px; line-height: 1.1; letter-spacing: -.04em; margin-top: 12px; }
+@media (max-width: 1023px) { .rm-rank-grid { grid-template-columns: repeat(2, 1fr); } .rm-rank-head h1 { font-size: 36px; } .rm-hero-title { font-size: 34px; } }
+@media (max-width: 575px) { .rm-rank-grid { grid-template-columns: 1fr 1fr; gap: 10px; } .rm-rank-head h1 { font-size: 30px; } .rm-rank-body { padding: 10px 12px 12px; } .rm-rank-body h3 { font-size: 15px; } }

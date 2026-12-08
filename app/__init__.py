@@ -72,9 +72,10 @@ def create_app(overrides=None):
     from .mix import bp as mix_bp
     from .pantry import bp as pantry_bp
     from .recipes import bp as recipes_bp
+    from .seo import bp as seo_bp
     from .stats import bp as stats_bp
     from .stats import is_admin
-    for bp in (main_bp, auth_bp, recipes_bp, mix_bp, pantry_bp, stats_bp):
+    for bp in (main_bp, auth_bp, recipes_bp, mix_bp, pantry_bp, stats_bp, seo_bp):
         app.register_blueprint(bp)
 
     @login_manager.user_loader
@@ -122,6 +123,11 @@ def create_app(overrides=None):
     @app.errorhandler(CSRFError)
     def csrf_error(_e):
         flash("요청이 만료됐어요. 페이지를 새로고침한 뒤 다시 시도해 주세요.", "danger")
+        return redirect(request.referrer or url_for("main.index"))
+
+    @app.errorhandler(413)
+    def too_large(_e):
+        flash("파일이 너무 커요. 사진은 10MB까지 올릴 수 있어요.", "danger")
         return redirect(request.referrer or url_for("main.index"))
 
     @app.errorhandler(403)

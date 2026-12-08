@@ -1,6 +1,10 @@
 {% extends "base.html" %}
-{% from "_macros.html" import meta, stepper, ingredient_table, bookmark_button, substitution_list with context %}
-{% block title %}{{ r.title }} · {{ SERVICE_NAME }}{% endblock %}
+{% from "_macros.html" import meta, made, stars, stepper, ingredient_table, bookmark_button, substitution_list with context %}
+{% block title %}{{ seo.title }}{% endblock %}
+{% block description %}{{ seo.description }}{% endblock %}
+{% block og_type %}article{% endblock %}
+{% block og_image %}{{ seo.image }}{% endblock %}
+{% block head %}{% if seo.jsonld %}<script type="application/ld+json">{{ seo.jsonld|tojson }}</script>{% endif %}{% endblock %}
 
 {% block content %}
 {% set info = r.ai_info %}
@@ -14,6 +18,10 @@
       <div class="rm-meta-line mt-3">
         <span class="rm-meta-author">{{ r.author.nickname }}</span>{{ meta(r, like_count, liked) }}<span>{{ '공개' if r.is_public else '나만 보기' }}</span>
       </div>
+      <a class="rm-made-summary" href="#reviews">
+        {% if review and review.count %}{{ stars(review.avg) }} <b>{{ review.avg }}</b><span>· 실제로 만들어 본 사람 {{ review.count }}명</span>
+        {% else %}<span>아직 만들어 본 사람이 없어요 · 첫 후기를 남겨 주세요</span>{% endif %}
+      </a>
     </div>
 
     {% if r.is_ai %}
@@ -64,6 +72,72 @@
     {{ substitution_list(info.substitutions) }}
     {% endif %}
     {% endif %}
+
+    <section id="reviews" class="rm-reviews" aria-labelledby="reviews-title">
+      <div class="rm-reviews-head">
+        <div>
+          <h2 id="reviews-title">만들어 봤어요</h2>
+          <p class="rm-small rm-muted">좋아요는 보기에 맛있어 보일 때, ‘만들어 봤어요’는 실제로 만들어 본 뒤에 남겨요. 순위는 이 후기로 매겨요.</p>
+        </div>
+        {% if review and review.count %}
+        <div class="rm-reviews-score"><b>{{ review.avg }}</b>{{ stars(review.avg, 'rm-stars-lg') }}<span>{{ review.count }}명이 만들어 봤어요</span></div>
+        {% endif %}
+      </div>
+
+      {% if current_user.is_authenticated %}
+      <form class="rm-review-form" method="post" enctype="multipart/form-data" action="{{ url_for('recipes.review', recipe_id=r.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <fieldset>
+          <legend>{{ '내 후기 고치기' if my_review else '직접 만들어 보셨나요? 별점을 남겨 주세요' }}</legend>
+          <div class="rm-star-input">
+            {% for i in [5, 4, 3, 2, 1] %}
+            <input type="radio" id="rating-{{ i }}" name="rating" value="{{ i }}" {{ 'checked' if my_review and my_review.rating == i }} required>
+            <label for="rating-{{ i }}" title="{{ i }}점"><span aria-hidden="true">★</span><span class="rm-sr-only">{{ i }}점</span></label>
+            {% endfor %}
+          </div>
+        </fieldset>
+        <label class="form-label mt-3" for="review-photo">만든 요리 사진 <span class="rm-muted rm-small">(선택, 10MB까지)</span></label>
+        <input class="form-control" type="file" id="review-photo" name="photo" accept="image/jpeg,image/png,image/webp">
+        {% if my_review and my_review.has_photo %}
+        <label class="rm-check mt-2"><input type="checkbox" name="remove_photo" value="1"> 올린 사진 지우기</label>
+        {% endif %}
+        <label class="form-label mt-3" for="review-comment">한 줄 후기 <span class="rm-muted rm-small">(선택, 300자까지)</span></label>
+        <textarea class="form-control" id="review-comment" name="comment" maxlength="300" rows="2" placeholder="예: 간장을 반만 넣었더니 딱 좋았어요.">{{ my_review.comment if my_review else '' }}</textarea>
+        <div class="d-flex gap-2 mt-3 flex-wrap">
+          <button class="rm-btn">{{ '후기 고치기' if my_review else '만들어 봤어요 남기기' }}</button>
+        </div>
+      </form>
+      {% if my_review %}
+      <form method="post" action="{{ url_for('recipes.review_delete', recipe_id=r.id) }}" data-confirm="내 후기를 지울까요?" class="mt-2">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="rm-btn rm-btn-quiet">내 후기 지우기</button>
+      </form>
+      {% endif %}
+      {% else %}
+      <a class="rm-btn rm-btn-secondary" href="{{ url_for('auth.login', next=request.full_path) }}">로그인하고 ‘만들어 봤어요’ 남기기</a>
+      {% endif %}
+
+      {% if reviews %}
+      <ul class="rm-review-list">
+        {% for v in reviews %}
+        <li class="rm-review">
+          {% if v.has_photo %}<a class="rm-review-photo" href="{{ url_for('recipes.review_photo', review_id=v.id) }}" target="_blank" rel="noopener"><img src="{{ url_for('recipes.review_photo', review_id=v.id) }}" alt="{{ v.user.nickname }}님이 만든 {{ r.title }}" loading="lazy"></a>{% endif %}
+          <div class="rm-review-body">
+            <div class="rm-review-top">{{ stars(v.rating) }}<strong>{{ v.user.nickname }}</strong>{% if v.user_id == r.author_id %}<span class="rm-badge rm-badge-neutral">작성자</span>{% endif %}<span class="rm-small rm-muted">{{ v.updated_at|kst }}</span></div>
+            {% if v.comment %}<p>{{ v.comment }}</p>{% endif %}
+            {% if is_admin() and current_user.id != v.user_id %}
+            <form method="post" action="{{ url_for('recipes.review_delete', recipe_id=r.id) }}" data-confirm="이 후기를 지울까요? (관리자)">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="review_id" value="{{ v.id }}">
+              <button class="rm-btn rm-btn-quiet rm-btn-sm">관리자: 후기 지우기</button>
+            </form>
+            {% endif %}
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+    </section>
   </article>
 
   <aside class="rm-panel rm-summary align-self-start">

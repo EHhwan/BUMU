@@ -27,6 +27,12 @@ class Config:
     REMEMBER_COOKIE_HTTPONLY = True
     REMEMBER_COOKIE_SAMESITE = "Lax"
 
+    # 후기 사진 업로드 크기 제한 (사진 10MB + 글자). 넘으면 413 → 안내 문구
+    MAX_CONTENT_LENGTH = 12 * 1024 * 1024
+    # 구글 서치 콘솔·네이버 서치어드바이저 사이트 소유 확인 값 (HTML 태그 방식의 content 값만)
+    GOOGLE_SITE_VERIFICATION = os.environ.get("GOOGLE_SITE_VERIFICATION", "").strip()
+    NAVER_SITE_VERIFICATION = os.environ.get("NAVER_SITE_VERIFICATION", "").strip()
+
     # 방문 통계(/stats)를 볼 수 있는 아이디. 쉼표로 여러 개 (예: ADMIN_USERNAMES=myid)
     ADMIN_USERNAMES = {n.strip().lower() for n in os.environ.get("ADMIN_USERNAMES", "").split(",") if n.strip()}
 

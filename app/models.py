@@ -225,3 +225,35 @@ class Visitor(db.Model):
     last_day = db.Column(db.Date, nullable=False)
     days = db.Column(db.Integer, nullable=False, default=1)           # 방문한 날 수
     installed = db.Column(db.Boolean, nullable=False, default=False)  # 홈 화면에 추가했는지 (한 번만 센다)
+
+
+class Review(db.Model):
+    """'만들어 봤어요' 후기: 실제로 만들어 본 사람이 남기는 별점(1~5)·사진·한 줄 후기.
+    좋아요(보기에 맛있어 보임)와 달리 실제로 만들어 본 결과라서, 순위는 이 후기를 기준으로 매긴다.
+    한 사람은 한 레시피에 후기를 하나만 남기고, 다시 쓰면 고쳐진다."""
+    __tablename__ = "reviews"
+    __table_args__ = (db.UniqueConstraint("user_id", "recipe_id"),)
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    recipe_id = db.Column(db.Integer, db.ForeignKey("recipes.id", ondelete="CASCADE"), nullable=False, index=True)
+    rating = db.Column(db.Integer, nullable=False)              # 1~5
+    comment = db.Column(db.String(300), nullable=False, default="")
+    has_photo = db.Column(db.Boolean, nullable=False, default=False)
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow, index=True)
+    updated_at = db.Column(db.DateTime, nullable=False, default=utcnow, onupdate=utcnow)
+
+    user = db.relationship("User")
+    recipe = db.relationship("Recipe")
+    photo = db.relationship("ReviewPhoto", uselist=False, cascade="all, delete-orphan", passive_deletes=True)
+
+
+class ReviewPhoto(db.Model):
+    """후기 사진. 서버(Render 무료)는 파일이 재배포 때 지워지므로, 줄인 JPEG 를 DB 에 저장한다.
+    목록을 불러올 때 큰 데이터가 같이 읽히지 않도록 후기와 표를 나눴다."""
+    __tablename__ = "review_photos"
+
+    review_id = db.Column(db.Integer, db.ForeignKey("reviews.id", ondelete="CASCADE"), primary_key=True)
+    data = db.Column(db.LargeBinary, nullable=False)            # JPEG
+    width = db.Column(db.Integer, nullable=False)
+    height = db.Column(db.Integer, nullable=False)

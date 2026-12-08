@@ -7,7 +7,7 @@ from flask_login import current_user
 from sqlalchemy import func
 
 from .extensions import db
-from .models import AICall, AIDraft, Bookmark, Ingredient, Like, Recipe, RecipeSource, Step, utcnow
+from .models import AICall, AIDraft, Bookmark, Ingredient, Like, Recipe, RecipeSource, Review, Step, utcnow
 
 AI_LIMIT = 6         # 한 사람이
 AI_WINDOW_SEC = 60   # 1분에 이 횟수까지만 AI 를 부를 수 있다 (무료 사용량 보호)
@@ -49,10 +49,60 @@ def user_flags(recipe_ids):
 
 
 def card_context(recipes):
-    """레시피 카드 목록에 필요한 좋아요 수·내 좋아요·내 즐겨찾기."""
+    """레시피 카드 목록에 필요한 좋아요 수·내 좋아요·내 즐겨찾기·'만들어 봤어요' 후기 요약."""
     ids = [r.id for r in recipes]
     liked, marked = user_flags(ids)
-    return {"likes": like_counts(ids), "liked": liked, "marked": marked}
+    return {"likes": like_counts(ids), "liked": liked, "marked": marked, "reviews": review_stats(ids)}
+
+
+# ---------- '만들어 봤어요' 후기 ----------
+# 별점순은 '베이즈 평균'으로 매긴다: 후기가 적으면 보통 점수(PRIOR_MEAN) 쪽으로 당겨서,
+# 5점 1개짜리가 4.8점 30개짜리보다 위로 가지 않게 한다. 점수 = (별점 합 + C×m) / (후기 수 + C)
+PRIOR_MEAN = 3.5
+PRIOR_WEIGHT = 3
+
+
+def review_stats(recipe_ids):
+    """레시피 id → {count: 만들어 본 사람 수, avg: 평균 별점, photo: 대표 사진 후기 id (최근 사진)}"""
+    if not recipe_ids:
+        return {}
+    rows = db.session.execute(
+        db.select(Review.recipe_id, func.count(), func.avg(Review.rating))
+        .where(Review.recipe_id.in_(recipe_ids)).group_by(Review.recipe_id)).all()
+    stats = {rid: {"count": n, "avg": round(float(avg), 1), "photo": None} for rid, n, avg in rows}
+    photos = db.session.execute(
+        db.select(Review.recipe_id, Review.id).where(Review.recipe_id.in_(list(stats)), Review.has_photo.is_(True))
+        .order_by(Review.updated_at.desc(), Review.id.desc())).all()
+    for rid, review_id in photos:
+        if stats[rid]["photo"] is None:
+            stats[rid]["photo"] = review_id
+    return stats
+
+
+def review_order_columns(since=None):
+    """정렬에 쓰는 (후기 수, 베이즈 점수) SQL 식. since 를 주면 그 뒤에 쓴 후기만 센다."""
+    where = [Review.recipe_id == Recipe.id]
+    if since is not None:
+        where.append(Review.created_at >= since)
+    count = db.select(func.count(Review.id)).where(*where).correlate(Recipe).scalar_subquery()
+    total = db.select(func.coalesce(func.sum(Review.rating), 0)).where(*where).correlate(Recipe).scalar_subquery()
+    score = (total * 1.0 + PRIOR_WEIGHT * PRIOR_MEAN) / (count + PRIOR_WEIGHT * 1.0)
+    return count, score
+
+
+def like_count_column():
+    return db.select(func.count(Like.user_id)).where(Like.recipe_id == Recipe.id).correlate(Recipe).scalar_subquery()
+
+
+def popular_this_week(limit=4):
+    """첫 화면 '이번 주 인기 레시피': 최근 7일 '만들어 봤어요' 후기 수 → 별점 → 전체 후기 수 → 좋아요 → 최신 순.
+    후기가 하나도 없어도 좋아요·최신 순으로 채워서 빈 화면이 되지 않게 한다. (AI 사용 안 함)"""
+    week_n, week_score = review_order_columns(utcnow() - timedelta(days=7))
+    all_n, _ = review_order_columns()
+    stmt = (db.select(Recipe).where(Recipe.is_public.is_(True), Recipe.origin != "public")
+            .order_by(week_n.desc(), week_score.desc(), all_n.desc(), like_count_column().desc(),
+                      Recipe.created_at.desc(), Recipe.id.desc()).limit(limit))
+    return db.session.scalars(stmt).all()
 
 
 def toggle(model, recipe_id):

@@ -5,7 +5,7 @@ from sqlalchemy import func, or_
 
 from .extensions import db
 from .models import CATEGORIES, Bookmark, Ingredient, Recipe
-from .services import card_context, like_count_column, popular_this_week, review_order_columns
+from .services import card_context, like_count_column, popular_mixes, popular_this_week, review_order_columns
 
 bp = Blueprint("main", __name__)
 
@@ -104,9 +104,13 @@ def index():
     # 첫 화면(검색·필터 없이 처음 연 화면)에는 '이번 주 인기 레시피'를 맨 위에 보여 준다
     front = not filtered and page.page == 1 and source == "community" and sort == "latest"
     top = popular_this_week() if front else []
+    # 첫 화면의 '인기 믹스 레시피' (검색·필터 없이 커뮤니티 칸 첫 페이지일 때만)
+    landing = not filtered and page.page == 1 and source == "community"
+    mixes = popular_mixes() if landing else []
     return render_template("index.html", page=page, recipes=page.items, filters=filters, sources=SOURCES, totals=totals,
                            categories=CATEGORIES, time_filters=TIME_FILTERS, origin_filters=ORIGIN_FILTERS, sorts=SORTS,
-                           filtered=filtered, front=front, top=top, **card_context(list(page.items) + list(top)))
+                           filtered=filtered, front=front, top=top, mixes=mixes,
+                           **card_context(list(page.items) + list(top) + list(mixes)))
 
 
 @bp.route("/me")

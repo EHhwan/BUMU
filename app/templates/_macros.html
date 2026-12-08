@@ -74,6 +74,26 @@
 </article>
 {% endmacro %}
 
+{# 인기 믹스 카드: 재료가 된 두 레시피 이름 + AI 조합 배지 #}
+{% macro mix_card(r, review, like_count) %}
+{% set pair = r.sources|map(attribute='source_title')|list %}
+<article class="rm-rank-card rm-mix-card">
+  <a href="{{ url_for('recipes.detail', recipe_id=r.id) }}" class="rm-rank-photo" tabindex="-1" aria-hidden="true">
+    {% if review and review.photo %}<img src="{{ url_for('recipes.review_photo', review_id=review.photo) }}" alt="" loading="lazy">
+    {% else %}<span class="rm-rank-empty rm-mix-empty"><span>{{ pair[0] if pair else '' }}</span><b>＋</b><span>{{ pair[1] if pair|length > 1 else '' }}</span></span>{% endif %}
+    <span class="rm-badge rm-badge-ai rm-mix-badge">AI 조합</span>
+  </a>
+  <div class="rm-rank-body">
+    <h3><a href="{{ url_for('recipes.detail', recipe_id=r.id) }}">{{ r.title }}</a></h3>
+    {% if pair|length >= 2 %}<p class="rm-mix-pair"><span class="rm-sr-only">재료가 된 레시피: </span>{{ pair[0] }} <b aria-hidden="true">+</b> {{ pair[1] }}</p>{% endif %}
+    <div class="rm-meta">
+      {% if review and review.count %}{{ stars(review.avg) }}<span class="rm-small"><b>{{ review.avg }}</b> · {{ review.count }}명이 만들어 봤어요</span>
+      {% else %}<span class="rm-small rm-muted">좋아요 {{ like_count }} · 첫 후기를 기다려요</span>{% endif %}
+    </div>
+  </div>
+</article>
+{% endmacro %}
+
 {% macro recipe_grid(recipes, likes, liked, marked, show_visibility=False, reviews=None) %}
 <div class="rm-grid">
   {% for r in recipes %}{{ recipe_card(r, likes, liked, marked, show_visibility, reviews) }}{% endfor %}

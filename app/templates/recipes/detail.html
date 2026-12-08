@@ -18,6 +18,12 @@
       <div class="rm-meta-line mt-3">
         <span class="rm-meta-author">{{ r.author.nickname }}</span>{{ meta(r, like_count, liked) }}<span>{{ '공개' if r.is_public else '나만 보기' }}</span>
       </div>
+      {% if r.origin == 'ai_mix' and r.sources|length >= 2 %}
+      <p class="rm-mix-origin">
+        <span class="rm-badge rm-badge-ai">AI 조합</span><span class="rm-muted">원본 레시피</span>
+        {% for s in r.sources[:2] %}{% if s.source_recipe and (s.source_recipe.is_public or s.source_recipe.author_id == current_user.id) %}<a href="{{ url_for('recipes.detail', recipe_id=s.source_recipe_id) }}">{{ s.source_title }}</a>{% else %}<span>{{ s.source_title }}</span>{% endif %}{% if loop.first %} <b aria-hidden="true">+</b> {% endif %}{% endfor %}
+      </p>
+      {% endif %}
       <a class="rm-made-summary" href="#reviews">
         {% if review and review.count %}{{ stars(review.avg) }} <b>{{ review.avg }}</b><span>· 실제로 만들어 본 사람 {{ review.count }}명</span>
         {% else %}<span>아직 만들어 본 사람이 없어요 · 첫 후기를 남겨 주세요</span>{% endif %}

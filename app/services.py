@@ -94,6 +94,19 @@ def like_count_column():
     return db.select(func.count(Like.user_id)).where(Like.recipe_id == Recipe.id).correlate(Recipe).scalar_subquery()
 
 
+MIX_SCORE_REVIEW = 3  # 인기 점수 = '만들어 봤어요' 후기 수 × 3 + 좋아요 수 (실제로 만들어 본 것을 더 크게 친다)
+
+
+def popular_mixes(limit=6):
+    """첫 화면 '인기 믹스 레시피': 공개된 AI 믹스 레시피를 인기 점수 순으로. 점수가 같거나 0이면 별점, 최신 순이라
+    인기 있는 믹스가 모자라면 최신 AI 믹스로 자연스럽게 채워진다. (AI 사용 안 함)"""
+    n, score = review_order_columns()
+    popularity = n * MIX_SCORE_REVIEW + like_count_column()
+    stmt = (db.select(Recipe).where(Recipe.is_public.is_(True), Recipe.origin == "ai_mix")
+            .order_by(popularity.desc(), score.desc(), Recipe.created_at.desc(), Recipe.id.desc()).limit(limit))
+    return db.session.scalars(stmt).all()
+
+
 def popular_this_week(limit=4):
     """첫 화면 '이번 주 인기 레시피': 최근 7일 '만들어 봤어요' 후기 수 → 별점 → 전체 후기 수 → 좋아요 → 최신 순.
     후기가 하나도 없어도 좋아요·최신 순으로 채워서 빈 화면이 되지 않게 한다. (AI 사용 안 함)"""

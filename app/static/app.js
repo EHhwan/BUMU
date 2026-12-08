@@ -442,3 +442,83 @@
     });
   }
 })();
+
+// ---------- 홈 화면에 추가 (PWA) ----------
+(function () {
+  'use strict';
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('/sw.js').catch(function () { /* 지원하지 않거나 실패해도 사이트는 그대로 */ });
+    });
+  }
+  var standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  if (standalone) return;  // 이미 홈 화면 아이콘으로 열었으면 안내하지 않는다
+
+  var banner = document.getElementById('rm-install');
+  var buttons = Array.prototype.slice.call(document.querySelectorAll('[data-install]'));
+  var hint = document.querySelector('[data-install-hint]');
+  var KEY = 'rm-install-closed';
+  var deferred = null;
+  var ua = navigator.userAgent;
+  var isIOS = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var isMobile = isIOS || /android/i.test(ua);
+
+  function closedRecently() {
+    try { return Date.now() - Number(localStorage.getItem(KEY) || 0) < 14 * 86400000; } catch (e) { return false; }
+  }
+  function show() {
+    buttons.forEach(function (b) { b.hidden = false; });
+    if (banner && isMobile && !closedRecently()) banner.hidden = false;
+  }
+  function hide() {
+    buttons.forEach(function (b) { b.hidden = true; });
+    if (banner) banner.hidden = true;
+  }
+  function report() {
+    fetch('/stats/installed', {method: 'POST', credentials: 'same-origin'}).catch(function () {});
+  }
+
+  // 안드로이드 크롬·삼성 인터넷·PC 크롬/엣지: 브라우저가 설치 창을 띄울 수 있을 때 알려 준다
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault();
+    deferred = e;
+    show();
+  });
+  window.addEventListener('appinstalled', function () {
+    hide();
+    report();
+  });
+
+  // 아이폰 사파리는 설치 창을 띄울 수 없어서 방법을 안내한다
+  if (isIOS) {
+    if (hint) hint.textContent = '아래쪽 공유 버튼 → 홈 화면에 추가를 눌러 주세요.';
+    show();
+  }
+
+  buttons.forEach(function (b) {
+    b.addEventListener('click', function () {
+      if (deferred) {
+        deferred.prompt();
+        deferred.userChoice.then(function (choice) {
+          if (choice.outcome === 'accepted') hide();
+          deferred = null;
+        });
+      } else if (isIOS) {
+        var t = document.getElementById('rm-toast');
+        if (t) {
+          t.textContent = '브라우저의 공유 버튼(네모에 위쪽 화살표)을 누르고 "홈 화면에 추가"를 골라 주세요.';
+          t.hidden = false;
+          setTimeout(function () { t.hidden = true; }, 6000);
+        }
+        // 아이폰은 설치됐는지 알 수 없어서, 안내를 본 것만으로는 세지 않는다 (아이콘으로 열면 '아이콘으로 열기'에 잡힌다)
+      }
+    });
+  });
+  var close = document.querySelector('[data-install-close]');
+  if (close) {
+    close.addEventListener('click', function () {
+      if (banner) banner.hidden = true;
+      try { localStorage.setItem(KEY, String(Date.now())); } catch (e) { /* 저장 못 해도 괜찮다 */ }
+    });
+  }
+})();

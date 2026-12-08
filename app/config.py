@@ -27,4 +27,7 @@ class Config:
     REMEMBER_COOKIE_HTTPONLY = True
     REMEMBER_COOKIE_SAMESITE = "Lax"
 
+    # 방문 통계(/stats)를 볼 수 있는 아이디. 쉼표로 여러 개 (예: ADMIN_USERNAMES=myid)
+    ADMIN_USERNAMES = {n.strip().lower() for n in os.environ.get("ADMIN_USERNAMES", "").split(",") if n.strip()}
+
     WTF_CSRF_TIME_LIMIT = None  # 폼을 오래 띄워 둬도(레시피 작성 중) 토큰이 만료되지 않게

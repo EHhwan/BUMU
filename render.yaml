@@ -24,3 +24,5 @@ services:
         sync: false               # 식품안전나라 인증키. 있으면 시작할 때 공공 레시피를 한 번 가져온다 (이미 있으면 건너뜀)
       - key: DATABASE_URL
         sync: false               # Neon 의 연결 주소를 화면에서 직접 입력 (비밀번호가 들어 있어 GitHub 에 올리지 않음)
+      - key: ADMIN_USERNAMES
+        sync: false               # 방문 통계(/stats)를 볼 수 있는 내 아이디 (사이트에 가입한 아이디)

@@ -547,3 +547,37 @@ mark.rm-ink { background: linear-gradient(transparent 30%, var(--rm-mint-tint) 3
   .rm-inline-stats strong { font-size: 26px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; } .rm-card:hover, .rm-btn:hover, .rm-feature:hover, .rm-source-switch a:hover { transform: none; } }
+
+/* ---------- 홈 화면에 추가 ---------- */
+.rm-install-link { margin: 4px 0 12px; }
+.rm-install-link[hidden] { display: none; }
+.rm-footer .rm-footer-note { font-size: 12px; color: var(--rm-caption); margin: 0; }
+.rm-install { position: fixed; left: 16px; right: 16px; bottom: 16px; z-index: 1070; max-width: 480px; margin: auto;
+  display: flex; align-items: center; gap: 12px; padding: 12px 12px 12px 16px; background: var(--rm-surface);
+  border: 1px solid var(--rm-line); border-radius: var(--rm-r-lg); box-shadow: var(--rm-shadow-lg); }
+.rm-install[hidden] { display: none; }
+.rm-install img { border-radius: 10px; flex: none; }
+.rm-install-text { display: grid; flex: 1; min-width: 0; line-height: 1.4; }
+.rm-install-text strong { font-size: 15px; color: var(--rm-ink); }
+.rm-install-text span { font-size: 13px; color: var(--rm-muted); }
+.rm-install .rm-btn { min-height: 40px; padding: 8px 16px; font-size: 14px; }
+.rm-install .btn-close { flex: none; }
+
+/* ---------- 운영자 방문 통계 ---------- */
+.rm-stat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin: 16px 0 32px; }
+.rm-stat-card { background: var(--rm-surface); border: 1px solid var(--rm-line); border-radius: var(--rm-r-lg); padding: 16px 20px; box-shadow: var(--rm-shadow-sm); }
+.rm-stat-card h2 { font-size: 15px; font-weight: 600; color: var(--rm-caption); margin: 0 0 8px; }
+.rm-stat-big { font-size: 32px; font-weight: 700; color: var(--rm-display); font-variant-numeric: tabular-nums; line-height: 1.2; }
+.rm-stat-big small { font-size: 14px; font-weight: 500; color: var(--rm-muted); margin-left: 4px; }
+.rm-stat-card dl { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; margin: 12px 0 0; font-size: 14px; }
+.rm-stat-card dt { font-weight: 400; color: var(--rm-muted); }
+.rm-stat-card dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; color: var(--rm-ink); font-weight: 600; }
+.rm-stat-table { width: 100%; font-size: 14px; font-variant-numeric: tabular-nums; }
+.rm-stat-table th, .rm-stat-table td { padding: 8px 10px; border-bottom: 1px solid var(--rm-divider); text-align: right; white-space: nowrap; }
+.rm-stat-table th:first-child, .rm-stat-table td:first-child { text-align: left; }
+.rm-stat-table thead th { background: var(--rm-card); color: var(--rm-ink); font-weight: 600; }
+.rm-stat-bar { display: inline-block; height: 8px; border-radius: 4px; background: var(--rm-peach); vertical-align: middle; margin-right: 8px; }
+.rm-stat-scroll { overflow-x: auto; background: var(--rm-surface); border: 1px solid var(--rm-line); border-radius: var(--rm-r-lg); }
+@media (max-width: 1023px) { .rm-stat-grid { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 575px) { .rm-stat-grid { grid-template-columns: 1fr; } }
+.rm-install:not([hidden]) ~ .rm-toast { bottom: 112px; }

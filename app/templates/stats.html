@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}방문 통계 · {{ SERVICE_NAME }}{% endblock %}
+{% block content %}
+<div class="rm-page-heading">
+  <div class="rm-eyebrow">운영자만 볼 수 있어요</div>
+  <h1>방문 통계</h1>
+  <p>한국 시간 기준, 오늘은 {{ today.strftime('%Y.%m.%d') }}이에요. 방문자는 같은 브라우저를 하루 한 번만 세고, 검색 로봇은 세지 않아요.</p>
+</div>
+
+<div class="rm-stat-grid">
+  {% for label, p in periods %}
+  <section class="rm-stat-card">
+    <h2>{{ label }}</h2>
+    <div class="rm-stat-big">{{ '{:,}'.format(p.visitors) }}<small>명 방문</small></div>
+    <dl>
+      <dt>처음 온 사람</dt><dd>{{ '{:,}'.format(p.new_visitors) }}</dd>
+      <dt>다시 온 사람</dt><dd>{{ '{:,}'.format(p.back_visitors) }}</dd>
+      <dt>페이지 열람</dt><dd>{{ '{:,}'.format(p.views) }}</dd>
+      <dt>홈 화면에 추가</dt><dd>{{ '{:,}'.format(p.installs) }}</dd>
+      <dt>홈 화면 아이콘으로 열기</dt><dd>{{ '{:,}'.format(p.app_opens) }}</dd>
+      <dt>회원가입</dt><dd>{{ '{:,}'.format(p.signups) }}</dd>
+      <dt>레시피 등록 (AI 포함)</dt><dd>{{ '{:,}'.format(p.recipes) }}</dd>
+      <dt>AI 사용</dt><dd>{{ '{:,}'.format(p.ai_calls) }}</dd>
+    </dl>
+  </section>
+  {% endfor %}
+</div>
+
+<p class="text-secondary">지금까지 방문한 브라우저 {{ '{:,}'.format(totals.visitors) }}개 중
+  <strong>{{ '{:,}'.format(totals.returning) }}개가 다른 날 다시 왔고</strong>,
+  {{ '{:,}'.format(totals.installed) }}개가 홈 화면에 추가했어요. 가입한 사람은 모두 {{ '{:,}'.format(totals.users) }}명이에요.</p>
+
+<h2 class="h5 mt-4">최근 30일</h2>
+{% if rows %}
+<div class="rm-stat-scroll">
+  <table class="rm-stat-table">
+    <thead><tr><th>날짜</th><th>방문자</th><th>처음</th><th>페이지 열람</th><th>아이콘으로 열기</th><th>홈 화면 추가</th></tr></thead>
+    <tbody>
+      {% for r in rows %}
+      <tr>
+        <td>{{ r.day.strftime('%m.%d') }} ({{ '월화수목금토일'[r.day.weekday()] }})</td>
+        <td><span class="rm-stat-bar" style="width: {{ (r.visitors / (peak or 1) * 80) | round | int }}px" aria-hidden="true"></span>{{ r.visitors }}</td>
+        <td>{{ r.new_visitors }}</td>
+        <td>{{ r.views }}</td>
+        <td>{{ r.app_opens }}</td>
+        <td>{{ r.installs }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<p class="text-secondary">아직 기록이 없어요.</p>
+{% endif %}
+{% endblock %}

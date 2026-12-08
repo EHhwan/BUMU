@@ -202,3 +202,26 @@ class PantryItem(db.Model):
     user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     name = db.Column(db.String(40), nullable=False)
     created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+
+
+class DailyStat(db.Model):
+    """하루(한국 날짜)마다 모은 방문 통계. 누가 무엇을 봤는지는 남기지 않고 숫자만 더한다."""
+    __tablename__ = "daily_stats"
+
+    day = db.Column(db.Date, primary_key=True)
+    views = db.Column(db.Integer, nullable=False, default=0)          # 페이지를 연 횟수
+    visitors = db.Column(db.Integer, nullable=False, default=0)       # 그날 온 방문자 수 (같은 브라우저는 하루 한 번)
+    new_visitors = db.Column(db.Integer, nullable=False, default=0)   # 그중 처음 온 방문자
+    app_opens = db.Column(db.Integer, nullable=False, default=0)      # 홈 화면 아이콘으로 연 횟수
+    installs = db.Column(db.Integer, nullable=False, default=0)       # 홈 화면에 추가한 횟수
+
+
+class Visitor(db.Model):
+    """방문자 쿠키(무작위 번호) 하나. 개인 정보 없이 '처음 왔는지 / 다시 왔는지'만 알기 위해 쓴다."""
+    __tablename__ = "visitors"
+
+    vid = db.Column(db.String(32), primary_key=True)
+    first_day = db.Column(db.Date, nullable=False)
+    last_day = db.Column(db.Date, nullable=False)
+    days = db.Column(db.Integer, nullable=False, default=1)           # 방문한 날 수
+    installed = db.Column(db.Boolean, nullable=False, default=False)  # 홈 화면에 추가했는지 (한 번만 센다)

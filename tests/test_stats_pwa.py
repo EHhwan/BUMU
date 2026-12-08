@@ -1,0 +1,154 @@
+"""방문 통계와 홈 화면에 추가(PWA)"""
+import json
+from datetime import date
+
+import pytest
+
+from app import stats
+from app.extensions import db
+from app.models import DailyStat, Visitor
+from conftest import login
+
+BROWSER = {"User-Agent": "Mozilla/5.0 (Linux; Android 14) Chrome/131 Mobile Safari/537.36",
+           "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"}
+
+
+@pytest.fixture
+def day(monkeypatch):
+    """통계의 '오늘'을 정해 둔다. set(새 날짜) 로 다음 날로 넘길 수 있다."""
+    box = {"d": date(2026, 12, 8)}
+    monkeypatch.setattr(stats, "today_kst", lambda: box["d"])
+    box["set"] = lambda d: box.update(d=d)
+    return box
+
+
+def stat(app, d):
+    with app.app_context():
+        s = db.session.get(DailyStat, d)
+        return None if s is None else {k: getattr(s, k) for k in ("views", "visitors", "new_visitors", "app_opens", "installs")}
+
+
+def test_page_view_counts_visitor_once_per_day(app, client, day):
+    r = client.get("/", headers=BROWSER)
+    assert r.status_code == 200
+    assert "rm_vid" in r.headers.get("Set-Cookie", "")
+    client.get("/pantry", headers=BROWSER)
+    client.get("/", headers=BROWSER)
+    assert stat(app, day["d"]) == {"views": 3, "visitors": 1, "new_visitors": 1, "app_opens": 0, "installs": 0}
+
+
+def test_returning_visitor_next_day(app, client, day):
+    client.get("/", headers=BROWSER)
+    day["set"](date(2026, 12, 9))
+    r = client.get("/", headers=BROWSER)
+    assert "rm_vid" not in r.headers.get("Set-Cookie", "")  # 같은 쿠키를 그대로 쓴다
+    assert stat(app, date(2026, 12, 9)) == {"views": 1, "visitors": 1, "new_visitors": 0, "app_opens": 0, "installs": 0}
+    with app.app_context():
+        v = db.session.scalars(db.select(Visitor)).one()
+        assert v.days == 2 and v.first_day == date(2026, 12, 8) and v.last_day == date(2026, 12, 9)
+
+
+def test_two_browsers_are_two_visitors(app, day):
+    app.test_client().get("/", headers=BROWSER)
+    app.test_client().get("/", headers=BROWSER)
+    assert stat(app, day["d"])["visitors"] == 2
+
+
+def test_bots_static_and_errors_are_not_counted(app, client, day):
+    client.get("/", headers={"User-Agent": "Googlebot/2.1 (+http://www.google.com/bot.html)"})
+    client.get("/", headers={"User-Agent": "Render/1.0"})
+    client.get("/", headers={"User-Agent": "Mozilla/5.0 health-checker", "Accept": "*/*"})  # 화면을 원하지 않는 요청
+    client.get("/static/style.css", headers=BROWSER)
+    client.get("/없는-주소", headers=BROWSER)
+    client.get("/manifest.webmanifest", headers=BROWSER)
+    client.get("/offline", headers=BROWSER)
+    assert stat(app, day["d"]) is None
+
+
+def test_bad_cookie_is_replaced(app, client, day):
+    client.set_cookie("rm_vid", "'; DROP TABLE visitors; --")
+    r = client.get("/", headers=BROWSER)
+    assert "rm_vid=" in r.headers.get("Set-Cookie", "")
+    assert stat(app, day["d"])["visitors"] == 1
+
+
+def test_stats_failure_does_not_break_page(app, client, day, monkeypatch):
+    def boom(*_a, **_k):
+        raise RuntimeError("DB 문제")
+    monkeypatch.setattr(stats, "_count_visitor", boom)
+    r = client.get("/", headers=BROWSER)
+    assert r.status_code == 200 and "레시피" in r.get_data(as_text=True)
+
+
+def test_app_start_counts_open_and_redirects(app, client, day):
+    r = client.get("/app", headers=BROWSER)
+    assert r.status_code == 302 and r.headers["Location"].endswith("/")
+    client.get("/app", headers={"User-Agent": "Googlebot"})
+    assert stat(app, day["d"])["app_opens"] == 1
+
+
+def test_install_counted_once_per_visitor(app, client, day):
+    assert client.post("/stats/installed").status_code == 400  # 방문한 적 없는 요청은 세지 않는다
+    client.get("/", headers=BROWSER)
+    assert client.post("/stats/installed").get_json() == {"ok": True, "counted": True}
+    assert client.post("/stats/installed").get_json() == {"ok": True, "counted": False}
+    assert stat(app, day["d"])["installs"] == 1
+
+
+def test_install_works_with_csrf_on(day, tmp_path):
+    from app import create_app
+    app = create_app({"TESTING": True, "SQLALCHEMY_DATABASE_URI": f"sqlite:///{tmp_path / 'csrf.db'}"})
+    c = app.test_client()
+    c.get("/", headers=BROWSER)
+    assert c.post("/stats/installed").status_code == 200
+    with app.app_context():
+        db.engine.dispose()
+
+
+def test_dashboard_only_for_admin(app, client, make_user, day):
+    make_user()
+    make_user(username="boss01", nickname="운영자")
+    app.config["ADMIN_USERNAMES"] = {"boss01"}
+    assert client.get("/stats").status_code == 404           # 로그인 안 함
+    login(client)
+    assert client.get("/stats").status_code == 404           # 운영자 아님
+    assert "방문 통계" not in client.get("/").get_data(as_text=True)
+    client.post("/logout")
+    login(client, "boss01")
+    client.get("/", headers=BROWSER)
+    r = client.get("/stats", headers=BROWSER)
+    html = r.get_data(as_text=True)
+    assert r.status_code == 200
+    assert "방문 통계" in html and "최근 30일" in html and "12.08 (화)" in html
+    assert stat(app, day["d"])["views"] == 1  # 브라우저로 연 첫 화면 1번만. 통계 화면 자체는 세지 않는다
+
+
+def test_manifest_service_worker_offline(client):
+    r = client.get("/manifest.webmanifest")
+    assert r.mimetype == "application/manifest+json"
+    m = json.loads(r.get_data(as_text=True))
+    assert m["start_url"] == "/app" and m["display"] == "standalone" and m["name"] == "레시피 믹스"
+    for icon in m["icons"]:
+        assert client.get(icon["src"]).status_code == 200
+    assert {i["purpose"] for i in m["icons"]} == {"any", "maskable"}
+
+    sw = client.get("/sw.js")
+    assert sw.status_code == 200 and sw.mimetype == "application/javascript"
+    assert "no-cache" in sw.headers["Cache-Control"] and "/offline" in sw.get_data(as_text=True)
+
+    off = client.get("/offline")
+    assert off.status_code == 200 and "인터넷에 연결되어 있지 않아요" in off.get_data(as_text=True)
+
+    home = client.get("/").get_data(as_text=True)
+    assert 'rel="manifest"' in home and "apple-touch-icon.png" in home and "data-install" in home
+
+
+def test_admin_usernames_from_env(monkeypatch):
+    import importlib
+    from app import config
+    monkeypatch.setenv("ADMIN_USERNAMES", " Boss01 , ,me ")
+    importlib.reload(config)
+    assert config.Config.ADMIN_USERNAMES == {"boss01", "me"}
+    monkeypatch.delenv("ADMIN_USERNAMES")
+    importlib.reload(config)
+    assert config.Config.ADMIN_USERNAMES == set()

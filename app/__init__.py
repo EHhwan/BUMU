@@ -72,7 +72,9 @@ def create_app(overrides=None):
     from .mix import bp as mix_bp
     from .pantry import bp as pantry_bp
     from .recipes import bp as recipes_bp
-    for bp in (main_bp, auth_bp, recipes_bp, mix_bp, pantry_bp):
+    from .stats import bp as stats_bp
+    from .stats import is_admin
+    for bp in (main_bp, auth_bp, recipes_bp, mix_bp, pantry_bp, stats_bp):
         app.register_blueprint(bp)
 
     @login_manager.user_loader
@@ -81,7 +83,7 @@ def create_app(overrides=None):
 
     @app.context_processor
     def inject_globals():
-        return {"SERVICE_NAME": SERVICE_NAME}
+        return {"SERVICE_NAME": SERVICE_NAME, "is_admin": is_admin}
 
     from .ai import CHANGE_TYPES
     from .recipe_util import format_amount, format_quantity

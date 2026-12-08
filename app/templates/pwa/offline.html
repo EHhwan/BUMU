@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fffaf0">
+  <title>인터넷 연결 없음 · {{ SERVICE_NAME }}</title>
+  <style>
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #fffaf0; color: #2b2925;
+           font-family: "Pretendard Variable", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif; word-break: keep-all; }
+    main { max-width: 360px; padding: 32px 24px; text-align: center; }
+    svg { width: 56px; height: 56px; color: #1f1d19; }
+    h1 { font-size: 22px; margin: 16px 0 8px; color: #0a0a0a; }
+    p { margin: 0 0 24px; color: #5c574e; line-height: 1.6; }
+    button { font: inherit; font-weight: 600; padding: 12px 24px; border: 0; border-radius: 12px; background: #141310; color: #fff; cursor: pointer; }
+  </style>
+</head>
+<body>
+<main>
+  <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13" cy="18" r="9"/><path d="M20 11.5 29 4"/><path d="M8.5 16.5a5 5 0 0 1 4-3.5"/></svg>
+  <h1>인터넷에 연결되어 있지 않아요</h1>
+  <p>연결을 확인한 뒤 다시 시도해 주세요. 무료 서버라 오래 쉬었다가 처음 열 때는 30초 정도 걸릴 수 있어요.</p>
+  <button type="button" onclick="location.reload()">다시 시도</button>
+</main>
+</body>
+</html>

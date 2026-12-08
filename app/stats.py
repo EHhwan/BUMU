@@ -1,0 +1,193 @@
+"""방문 통계와 홈 화면에 추가(PWA).
+
+- 방문 통계: 페이지를 열 때마다 하루 숫자만 더한다. 방문자는 무작위 번호 쿠키로만 구분하고
+  IP·주소·사용자 정보는 저장하지 않는다. 운영자(ADMIN_USERNAMES)만 /stats 에서 본다.
+- 홈 화면에 추가: manifest, 서비스 워커(/sw.js), 인터넷이 끊겼을 때 보이는 /offline 화면.
+  홈 화면 아이콘은 /app 으로 열리므로 '앱으로 연 횟수'를 셀 수 있다."""
+import re
+import secrets
+from datetime import date, datetime, time, timedelta
+
+from flask import (Blueprint, abort, current_app, jsonify, make_response, redirect, render_template, request,
+                   send_from_directory, url_for)
+from flask_login import current_user
+from sqlalchemy import func, text
+
+from .extensions import csrf, db
+from .models import AICall, DailyStat, Recipe, User, Visitor, utcnow
+
+bp = Blueprint("stats", __name__)
+
+COOKIE = "rm_vid"
+COOKIE_DAYS = 365
+BOT_UA = re.compile(r"bot|crawl|spider|slurp|preview|headless|python|curl|wget|monitor|uptime|render/|lighthouse",
+                    re.I)
+SKIP_ENDPOINTS = {"stats.dashboard", "stats.offline", "static"}
+
+
+def today_kst():
+    """통계는 한국 날짜로 나눈다 (DB 시각은 UTC)."""
+    return (utcnow() + timedelta(hours=9)).date()
+
+
+def is_admin():
+    names = current_app.config.get("ADMIN_USERNAMES") or set()
+    return current_user.is_authenticated and current_user.username in names
+
+
+def _add(day, **counts):
+    """그날 줄이 없으면 만들고, 있으면 숫자만 더한다. SQLite·PostgreSQL 모두 ON CONFLICT 를 지원한다."""
+    cols = ["views", "visitors", "new_visitors", "app_opens", "installs"]
+    vals = {c: int(counts.get(c, 0)) for c in cols}
+    db.session.execute(text(
+        "INSERT INTO daily_stats (day, " + ", ".join(cols) + ") VALUES (:day, "
+        + ", ".join(":" + c for c in cols) + ") ON CONFLICT (day) DO UPDATE SET "
+        + ", ".join(f"{c} = daily_stats.{c} + excluded.{c}" for c in cols)), {"day": day.isoformat(), **vals})
+
+
+def _count_visitor(vid, day):
+    """처음 온 방문자면 'new', 오늘 처음 다시 온 방문자면 'back', 오늘 이미 센 방문자면 None."""
+    d = day.isoformat()
+    added = db.session.execute(text(
+        "INSERT INTO visitors (vid, first_day, last_day, days, installed) VALUES (:v, :d, :d, 1, :f) "
+        "ON CONFLICT (vid) DO NOTHING"), {"v": vid, "d": d, "f": False}).rowcount
+    if added:
+        return "new"
+    back = db.session.execute(text(
+        "UPDATE visitors SET last_day = :d, days = days + 1 WHERE vid = :v AND last_day < :d"),
+        {"v": vid, "d": d}).rowcount
+    return "back" if back else None
+
+
+def _countable(response):
+    # 브라우저는 화면을 열 때 Accept 에 text/html 을 보낸다. Render 상태 검사·모니터링 도구는 보통 보내지 않으므로
+    # 이것으로 사람이 아닌 요청을 한 번 더 거른다 (상태 검사가 몇 초마다 / 를 열어 방문자로 잡히는 것 방지).
+    return (request.method == "GET" and response.status_code == 200 and response.mimetype == "text/html"
+            and "text/html" in request.headers.get("Accept", "")
+            and request.endpoint not in SKIP_ENDPOINTS and not BOT_UA.search(request.user_agent.string or ""))
+
+
+def _valid_vid(value):
+    return bool(value) and len(value) == 32 and all(c in "0123456789abcdef" for c in value)
+
+
+@bp.after_app_request
+def count_visit(response):
+    """페이지를 연 횟수와 방문자 수를 센다. 통계가 실패해도 화면은 그대로 보낸다."""
+    if not _countable(response):
+        return response
+    vid = request.cookies.get(COOKIE)
+    new_cookie = not _valid_vid(vid)
+    if new_cookie:
+        vid = secrets.token_hex(16)
+    try:
+        db.session.rollback()  # 화면을 만들며 커밋하지 않은 것이 통계와 함께 저장되지 않게
+        day = today_kst()
+        kind = _count_visitor(vid, day)
+        _add(day, views=1, visitors=1 if kind else 0, new_visitors=1 if kind == "new" else 0)
+        db.session.commit()
+    except Exception:  # noqa: BLE001 - 통계 때문에 페이지가 깨지면 안 된다
+        db.session.rollback()
+        current_app.logger.exception("방문 통계 저장 실패")
+        return response
+    if new_cookie:
+        response.set_cookie(COOKIE, vid, max_age=COOKIE_DAYS * 86400, httponly=True, samesite="Lax",
+                            secure=current_app.config.get("SESSION_COOKIE_SECURE", False))
+    return response
+
+
+# ---------- 홈 화면에 추가 (PWA) ----------
+
+@bp.route("/app")
+def app_start():
+    """홈 화면 아이콘으로 열면 여기로 온다 (manifest 의 start_url). 센 뒤 첫 화면으로 보낸다."""
+    if not BOT_UA.search(request.user_agent.string or ""):
+        try:
+            _add(today_kst(), app_opens=1)
+            db.session.commit()
+        except Exception:  # noqa: BLE001
+            db.session.rollback()
+            current_app.logger.exception("앱 실행 통계 저장 실패")
+    return redirect(url_for("main.index"))
+
+
+@bp.route("/stats/installed", methods=["POST"])
+@csrf.exempt  # 숫자 하나만 더하는 요청이고, 같은 방문자는 한 번만 센다
+def installed():
+    vid = request.cookies.get(COOKIE)
+    if not _valid_vid(vid):
+        return jsonify(ok=False), 400
+    try:
+        changed = db.session.execute(text(
+            "UPDATE visitors SET installed = :t WHERE vid = :v AND installed = :f"),
+            {"v": vid, "t": True, "f": False}).rowcount
+        if changed:
+            _add(today_kst(), installs=1)
+        db.session.commit()
+    except Exception:  # noqa: BLE001
+        db.session.rollback()
+        current_app.logger.exception("설치 통계 저장 실패")
+        return jsonify(ok=False), 500
+    return jsonify(ok=True, counted=bool(changed))
+
+
+@bp.route("/manifest.webmanifest")
+def manifest():
+    resp = make_response(render_template("pwa/manifest.webmanifest"))
+    resp.mimetype = "application/manifest+json"
+    return resp
+
+
+@bp.route("/sw.js")
+def service_worker():
+    """서비스 워커는 사이트 맨 위 주소에 있어야 모든 페이지를 맡을 수 있다."""
+    resp = send_from_directory(current_app.static_folder, "sw.js", mimetype="application/javascript", max_age=0)
+    resp.headers["Cache-Control"] = "no-cache"
+    return resp
+
+
+@bp.route("/offline")
+def offline():
+    return render_template("pwa/offline.html")
+
+
+# ---------- 운영자 통계 화면 ----------
+
+def _since_utc(day):
+    """한국 날짜 0시 → DB 에 저장된 UTC 시각"""
+    return datetime.combine(day, time()) - timedelta(hours=9)
+
+
+def _period(start):
+    s = db.session.execute(db.select(
+        func.coalesce(func.sum(DailyStat.views), 0), func.coalesce(func.sum(DailyStat.visitors), 0),
+        func.coalesce(func.sum(DailyStat.new_visitors), 0), func.coalesce(func.sum(DailyStat.app_opens), 0),
+        func.coalesce(func.sum(DailyStat.installs), 0)).where(DailyStat.day >= start)).one()
+    since = _since_utc(start)
+    count = lambda model, *where: db.session.scalar(db.select(func.count()).select_from(model).where(*where))  # noqa: E731
+    return {
+        "views": s[0], "visitors": s[1], "new_visitors": s[2], "back_visitors": s[1] - s[2],
+        "app_opens": s[3], "installs": s[4],
+        "signups": count(User, User.created_at >= since),
+        "recipes": count(Recipe, Recipe.created_at >= since, Recipe.origin != "public"),
+        "ai_calls": count(AICall, AICall.at >= since),
+    }
+
+
+@bp.route("/stats")
+def dashboard():
+    if not is_admin():
+        abort(404)  # 운영자가 아니면 이런 화면이 있다는 것도 알리지 않는다
+    today = today_kst()
+    periods = [("오늘", _period(today)), ("최근 7일", _period(today - timedelta(days=6))),
+               ("최근 30일", _period(today - timedelta(days=29))), ("전체", _period(date(2000, 1, 1)))]
+    rows = db.session.scalars(db.select(DailyStat).where(DailyStat.day >= today - timedelta(days=29))
+                              .order_by(DailyStat.day.desc())).all()
+    totals = {
+        "visitors": db.session.scalar(db.select(func.count()).select_from(Visitor)),
+        "returning": db.session.scalar(db.select(func.count()).select_from(Visitor).where(Visitor.days > 1)),
+        "installed": db.session.scalar(db.select(func.count()).select_from(Visitor).where(Visitor.installed)),
+        "users": db.session.scalar(db.select(func.count()).select_from(User)),
+    }
+    peak = max((r.visitors for r in rows), default=0)
+    return render_template("stats.html", periods=periods, rows=rows, totals=totals, peak=peak, today=today)

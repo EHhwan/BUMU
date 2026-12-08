@@ -23,7 +23,7 @@
 | 전체 코드 | 이 저장소 | |
 | AI 기능 설명 | 무엇을 Gemini로 했는지, 왜 AI가 필요했는지 | [보고서 5장](docs/보고서.md#5-ai-기능-설명) |
 | 검증 기록 | AI 협업 검증 체크리스트, AI가 만든 초안과 직접 확인·수정한 내용 비교 (16건) | [검증 체크리스트](docs/검증_체크리스트.md) · [보고서 8장](docs/보고서.md#8-검증-기록-ai가-만든-초안-vs-내가-확인수정한-것) |
-| 테스트 | 자동 테스트 117개 통과 (SQLite·PostgreSQL) | [`tests/`](tests) |
+| 테스트 | 자동 테스트 129개 통과 (SQLite·PostgreSQL) | [`tests/`](tests) |
 
 ## 주요 기능
 
@@ -31,6 +31,8 @@
 - **보유 재료 추천**: 가진 재료로 만들 수 있는 레시피를 **가진 재료 비율이 높은 순**으로 찾고(일반 코드), 없는 재료는 AI가 **가진 재료로 대신하는 방법**을 제안. 자주 쓰는 재료는 저장해 두고 자동으로 사용
 - **레시피 커뮤니티**: 회원가입·로그인, 레시피 등록·수정·삭제, 좋아요·즐겨찾기, 띄어쓰기를 무시하는 검색, 최신순·인기순, 인분에 따라 재료량 자동 계산
 - **공공 레시피 1,151개**: 식품의약품안전처 '조리식품의 레시피 DB' API 연결. 재료 글을 이름·양·단위로 나눠 저장하고 영양 정보 표시
+- **홈 화면에 추가**: 휴대폰 홈 화면에 앱처럼 아이콘을 만들어 바로 열 수 있음 (PWA). 인터넷이 끊기면 안내 화면 표시
+- **방문 통계**: 방문자(처음·다시 온 사람), 페이지 열람, 홈 화면 추가·아이콘으로 연 횟수, 가입·레시피·AI 사용을 날짜별로 집계. 운영자만 `/stats`에서 봄. 무작위 번호 쿠키만 쓰고 IP·이름은 저장하지 않음
 
 ### AI를 쓴 곳과 안 쓴 곳
 
@@ -63,6 +65,7 @@ python run.py                         → http://127.0.0.1:5000
 | `SECRET_KEY` | 아무 긴 문자열 |
 | `FOODSAFETY_API_KEY` | (선택) 식품안전나라 인증키. 있으면 처음 켤 때 공공 레시피를 가져온다 |
 | `DATABASE_URL` | (선택) 비워 두면 SQLite 사용 |
+| `ADMIN_USERNAMES` | (선택) 방문 통계(`/stats`)를 볼 수 있는 아이디. 사이트에 가입한 내 아이디를 넣는다 |
 
 - 예시 데이터: `python seed_demo.py` (내 컴퓨터에서 개발할 때만 쓰는 예시 사용자 3명, 레시피 6개)
 - Gemini 연결 확인: `python check_gemini.py`
@@ -71,7 +74,7 @@ python run.py                         → http://127.0.0.1:5000
 ## 배포 (Render + Neon)
 
 - 웹 서버는 `render.yaml`로 Render에 만들고, DB는 만료 기간이 없는 Neon 무료 PostgreSQL을 쓴다.
-- Render 환경변수에 `GEMINI_API_KEY`, `FOODSAFETY_API_KEY`, `DATABASE_URL`(Neon 주소)을 직접 입력한다. `SECRET_KEY`는 Render가 자동으로 만든다.
+- Render 환경변수에 `GEMINI_API_KEY`, `FOODSAFETY_API_KEY`, `DATABASE_URL`(Neon 주소), `ADMIN_USERNAMES`(내 아이디)를 직접 입력한다. `SECRET_KEY`는 Render가 자동으로 만든다.
 - 실행 명령: `gunicorn run:app --workers 1 --threads 4 --timeout 120` (AI 응답이 길면 1분 가까이 걸려서 120초로 늘림)
 - `git push` 하면 Render가 자동으로 다시 배포한다.
 
@@ -83,13 +86,14 @@ app/
   ai.py                Gemini 프롬프트·호출·응답 검사
   mix.py               AI 레시피 믹스, 결과 미리보기·원본과 비교·저장
   pantry.py            보유 재료 추천, 저장된 재료, 재료 자동완성
+  stats.py             방문 통계, 홈 화면에 추가(manifest·서비스 워커·오프라인 화면)
   public_recipes.py    공공 레시피 가져오기 (재료 글 → 이름·양·단위)
   main.py              둘러보기 (커뮤니티·공공, 검색·필터·정렬·페이지)
   recipes.py           레시피 등록·수정·삭제·상세, 좋아요, 즐겨찾기
   auth.py              회원가입, 로그인, 로그아웃
   models.py            DB 테이블
   templates/, static/  화면
-tests/                 자동 테스트 117개
+tests/                 자동 테스트 129개
 docs/
   보고서.md / .docx    최종 보고서
   검증_체크리스트.md   AI 협업 검증 체크리스트

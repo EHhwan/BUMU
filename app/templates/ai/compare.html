@@ -58,6 +58,7 @@
   <div class="rm-compare-footer">
     <p class="rm-small rm-muted">AI가 만든 비교예요. 재료 분량과 조리 순서를 검토한 뒤 저장하세요.</p>
     {% if draft and not draft.saved_recipe_id %}<a class="rm-btn" href="{{ url_for('recipes.new', draft=draft.id) }}">결과 수정하기</a>{% endif %}
+    {% if claim_url %}<a class="rm-btn" href="{{ url_for('auth.login', next=claim_url) }}">로그인하고 저장</a>{% endif %}
   </div>
 </div>
 {% endblock %}

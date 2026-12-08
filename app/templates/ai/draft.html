@@ -9,7 +9,7 @@
 </div>
 
 <div class="rm-panel">
-  <span class="rm-badge rm-badge-ai">{{ 'AI 조합' if is_mix else 'AI 재료 맞춤' }} · 저장 전 미리보기</span>
+  <span class="rm-badge rm-badge-ai">{{ 'AI 조합' if is_mix else 'AI 재료 맞춤' }} · {{ '로그인 없이 만든 체험 결과' if guest else '저장 전 미리보기' }}</span>
   <h1 class="mt-3">{{ data.title }}</h1>
   {% if data.summary %}<p class="rm-muted mt-2">{{ data.summary }}</p>{% endif %}
   <div class="rm-meta-line mt-3">
@@ -23,7 +23,7 @@
   <div class="rm-compare-link">
     <h3>달라진 점 {{ changed|length }}건</h3>
     <p class="rm-small rm-muted mt-1">{% for c in changed[:5] %}{{ c.item }} {{ CHANGE_TYPES[c.type] }}{{ ' · ' if not loop.last }}{% endfor %}{{ ' …' if changed|length > 5 }}</p>
-    <a class="rm-btn mt-3" href="{{ url_for('mix.draft_compare', draft_id=d.id) }}">원본과 비교</a>
+    <a class="rm-btn mt-3" href="{{ compare_url if guest else url_for('mix.draft_compare', draft_id=d.id) }}">원본과 비교</a>
   </div>
   {% endif %}
 
@@ -50,6 +50,21 @@
     {% if d.goal %}<br>요청: {{ d.goal }}{% endif %}
   </div>
 
+  {% if guest %}
+  <div class="rm-guest-save mt-4">
+    <div>
+      <strong>이 결과를 내 레시피로 저장할까요?</strong>
+      <p class="rm-small rm-muted mt-1 mb-0">저장하거나 커뮤니티에 올리려면 로그인이 필요해요. 로그인하거나 가입하면 이 결과가 그대로 이어져요.</p>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+      <a class="rm-btn" href="{{ url_for('auth.login', next=claim_url) }}">로그인하고 저장</a>
+      <a class="rm-btn rm-btn-secondary" href="{{ url_for('auth.register', next=claim_url) }}">가입하고 저장</a>
+    </div>
+  </div>
+  <div class="rm-end-row">
+    <a class="rm-btn rm-btn-secondary" href="{{ url_for('mix.index', own=sources[0].id, other=sources[1].id, servings=data.servings, goal=d.goal) }}">조건 바꿔 다시 조합</a>
+  </div>
+  {% else %}
   <div class="rm-end-row">
     {% if d.saved_recipe_id %}
       <a class="rm-btn" href="{{ url_for('recipes.detail', recipe_id=d.saved_recipe_id) }}">저장한 레시피 보기</a>
@@ -66,5 +81,6 @@
       </form>
     {% endif %}
   </div>
+  {% endif %}
 </div>
 {% endblock %}

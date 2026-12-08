@@ -1,8 +1,11 @@
-"""AI 레시피 믹스 + AI 결과 미리보기·비교·저장 (보유 재료 추천 결과도 같은 미리보기 화면을 쓴다)"""
+"""AI 레시피 믹스 + AI 결과 미리보기·비교·저장 (보유 재료 추천 결과도 같은 미리보기 화면을 쓴다)
+
+로그인하지 않은 사람도 공개 레시피 2개로 믹스를 체험할 수 있다 (하루 횟수 제한, guest.py).
+체험 결과를 저장하려고 로그인·가입하면 그 결과가 내 AI 결과로 옮겨져 그대로 이어진다."""
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
-from . import ai
+from . import ai, guest
 from .extensions import db
 from .models import AIDraft, Recipe
 from .services import (ai_error_message, ai_rate_limited, new_draft, save_draft_as_recipe, source_info)
@@ -45,9 +48,65 @@ def _pick(candidates, recipe_id):
     return by_id.get(recipe_id) or (candidates[0] if candidates else None)
 
 
+def _guest_candidates(extra_ids=()):
+    """로그인하지 않은 사람이 고를 수 있는 레시피: 커뮤니티 공개 레시피 + 공공 레시피 일부 (+ 상세에서 고른 레시피)"""
+    community = db.session.scalars(db.select(Recipe).where(Recipe.is_public.is_(True), Recipe.origin != "public")
+                                   .order_by(Recipe.created_at.desc()).limit(200)).all()
+    public = db.session.scalars(db.select(Recipe).where(Recipe.is_public.is_(True), Recipe.origin == "public")
+                                .order_by(Recipe.id).limit(MAX_PUBLIC_IN_LIST)).all()
+    pool = community + public
+    listed = {r.id for r in pool}
+    for rid in extra_ids:
+        if rid and rid not in listed:
+            r = db.session.get(Recipe, rid)
+            if r and r.is_public:
+                pool.insert(0, r)
+    return pool
+
+
+def _guest_index():
+    """로그인하지 않은 사람의 믹스 체험. 레시피 A·B 를 공개 레시피에서 고르고, 결과는 GuestDraft 로 보관한다."""
+    values = request.values
+    a_id, b_id = values.get("own", type=int), values.get("other", type=int)
+    pool = _guest_candidates([b_id, a_id])
+    by_id = {r.id: r for r in pool}
+    b = by_id.get(b_id) or (pool[1] if len(pool) > 1 else None)
+    a = by_id.get(a_id) if a_id != (b.id if b else None) else None
+    a = a or next((r for r in pool if not b or r.id != b.id), None)
+    goal = values.get("goal", "").strip()[:300]
+    servings = min(MAX_MIX_SERVINGS, max(1, values.get("servings", type=int) or (a.servings if a else 2)))
+    ctx = dict(own=a, other=b, own_list=pool, other_list=pool, goal=goal, servings=servings, guest=True,
+               remaining=guest.remaining_today(), daily_limit=guest.GUEST_DAILY_LIMIT,
+               max_servings=MAX_MIX_SERVINGS, goal_examples=GOAL_EXAMPLES)
+
+    if request.method == "POST":
+        if not a or not b or a.id == b.id or a.id != a_id or b.id != b_id:
+            flash("조합할 레시피 두 개를 서로 다르게 골라 주세요.", "danger")
+            return render_template("mix/index.html", **ctx), 400
+        call_id, why = guest.try_use()
+        if why == "daily":
+            ctx["remaining"] = 0
+            flash(f"로그인 없이 체험은 하루 {guest.GUEST_DAILY_LIMIT}번까지예요. 무료로 가입하면 계속 만들 수 있고, "
+                  "만든 결과를 내 레시피로 저장할 수도 있어요.", "warning")
+            return render_template("mix/index.html", **ctx, limit_reached=True), 429
+        if why == "busy":
+            flash("지금 체험하는 사람이 많아요. 1분 뒤에 다시 시도하거나, 가입하고 이용해 주세요.", "warning")
+            return render_template("mix/index.html", **ctx), 429
+        try:
+            result = ai.mix_recipes(a, b, goal, servings)
+        except ai.AIUnavailable as e:
+            guest.refund(call_id)
+            flash(ai_error_message(e), "danger")
+            return render_template("mix/index.html", **ctx), 503
+        d = guest.new_guest_draft(result, [source_info(a), source_info(b)], goal)
+        return redirect(url_for("mix.guest_draft", gid=d.id, t=d.token))
+    return render_template("mix/index.html", **ctx)
+
+
 @bp.route("/mix", methods=["GET", "POST"])
-@login_required
 def index():
+    if not current_user.is_authenticated:
+        return _guest_index()
     values = request.values
     own_list, other_list = _mix_candidates([values.get("other", type=int)])
     own = _pick(own_list, values.get("own", type=int))
@@ -110,3 +169,55 @@ def draft_save(draft_id):
     recipe = save_draft_as_recipe(d)
     flash("나만 보기로 저장했어요. 확인한 뒤 커뮤니티에 공개할 수 있어요.", "success")
     return redirect(url_for("recipes.detail", recipe_id=recipe.id))
+
+
+# ---------- 로그인하지 않은 체험 결과 (주소의 t= 를 아는 사람만 볼 수 있다) ----------
+
+def _guest_or_404(gid):
+    d = guest.guest_draft_or_none(gid, request.args.get("t", ""))
+    if d is None:
+        abort(404)
+    return d
+
+
+def _claim_url(d):
+    return url_for("mix.guest_claim", gid=d.id, t=d.token)
+
+
+@bp.route("/ai/try/<int:gid>")
+def guest_draft(gid):
+    d = _guest_or_404(gid)
+    if current_user.is_authenticated:  # 이미 로그인했다면 바로 내 결과로 옮겨서 이어 간다
+        return redirect(_claim_url(d))
+    return render_template("ai/draft.html", d=d, data=d.data, sources=d.source_list, guest=True,
+                           claim_url=_claim_url(d),
+                           compare_url=url_for("mix.guest_compare", gid=d.id, t=d.token))
+
+
+@bp.route("/ai/try/<int:gid>/compare")
+def guest_compare(gid):
+    d = _guest_or_404(gid)
+    data = d.data
+    return render_template("ai/compare.html", changes=data.get("changes", []), sources=d.source_list, result=data,
+                           back_url=url_for("mix.guest_draft", gid=d.id, t=d.token), back_label="결과로 돌아가기",
+                           draft=None, claim_url=_claim_url(d))
+
+
+@bp.route("/ai/try/<int:gid>/claim")
+@login_required
+def guest_claim(gid):
+    """체험 결과를 저장하려고 로그인·가입한 뒤 돌아오는 곳: 결과를 내 AI 결과로 옮기고 그 화면으로 보낸다.
+    (같은 주소를 다시 열면 이미 옮긴 결과로 간다. 다른 사람이 옮긴 결과는 열 수 없다.)"""
+    d = _guest_or_404(gid)
+    if d.claimed_draft_id:
+        mine = db.session.get(AIDraft, d.claimed_draft_id)
+        if mine is None or mine.user_id != current_user.id:
+            abort(404)
+        return redirect(url_for("mix.draft", draft_id=mine.id))
+    mine = AIDraft(user_id=current_user.id, kind="ai_mix", payload=d.payload, sources=d.sources, goal=d.goal)
+    db.session.add(mine)
+    db.session.flush()
+    d.claimed_draft_id = mine.id
+    db.session.commit()
+    flash("방금 만든 조합 결과를 이어서 볼 수 있어요. 확인한 뒤 내 레시피로 저장하세요.", "success")
+    return redirect(url_for("mix.draft", draft_id=mine.id))

@@ -257,3 +257,38 @@ class ReviewPhoto(db.Model):
     data = db.Column(db.LargeBinary, nullable=False)            # JPEG
     width = db.Column(db.Integer, nullable=False)
     height = db.Column(db.Integer, nullable=False)
+
+
+class GuestDraft(db.Model):
+    """로그인하지 않은 사람이 체험으로 만든 AI 믹스 결과. 저장하려고 로그인하면 그 사람의 AIDraft 로 옮겨진다.
+    주소에 무작위 token 을 붙여서, 만든 사람만 결과를 다시 열 수 있다."""
+    __tablename__ = "guest_drafts"
+
+    id = db.Column(db.Integer, primary_key=True)
+    token = db.Column(db.String(32), nullable=False, unique=True)
+    payload = db.Column(db.Text, nullable=False)                 # 검증을 통과한 AI 결과 (JSON)
+    sources = db.Column(db.Text, nullable=False, default="[]")
+    goal = db.Column(db.Text, nullable=False, default="")
+    claimed_draft_id = db.Column(db.Integer, db.ForeignKey("ai_drafts.id", ondelete="SET NULL"))  # 로그인 후 옮겨진 결과
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow, index=True)
+
+    kind = "ai_mix"
+    saved_recipe_id = None
+
+    @property
+    def data(self):
+        return json.loads(self.payload)
+
+    @property
+    def source_list(self):
+        return json.loads(self.sources or "[]")
+
+
+class GuestAICall(db.Model):
+    """로그인하지 않은 체험의 AI 호출 기록 (하루 횟수 제한용). IP 는 원래 값이 아니라 알아볼 수 없게 바꾼 값만 저장한다."""
+    __tablename__ = "guest_ai_calls"
+
+    id = db.Column(db.Integer, primary_key=True)
+    session_key = db.Column(db.String(32), nullable=False, index=True)
+    ip_key = db.Column(db.String(32), nullable=False, index=True)
+    at = db.Column(db.DateTime, nullable=False, default=utcnow, index=True)

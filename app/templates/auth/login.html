@@ -14,7 +14,7 @@
     {{ field(form.password, autocomplete="current-password") }}
     <label class="rm-radio-line">{{ form.remember() }}{{ form.remember.label.text }}</label>
     {{ form.submit(class="rm-btn rm-btn-wide mt-4") }}
-    <p class="rm-small rm-muted mt-3 mb-0">처음이신가요? <a href="{{ url_for('auth.register') }}">회원가입</a></p>
+    <p class="rm-small rm-muted mt-3 mb-0">처음이신가요? <a href="{{ url_for('auth.register', next=request.args.get('next')) }}">회원가입</a></p>
   </form>
 </div>
 {% endblock %}

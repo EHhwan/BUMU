@@ -9,6 +9,9 @@
     <div class="rm-selected-name" id="{{ kind }}-name">{{ r.title }}</div>
     <div class="rm-small rm-muted" id="{{ kind }}-meta">{{ r.author.nickname }} · {{ r.servings }}인분 · {{ cook_time(r.cook_time_min) }}</div>
     <div class="rm-card-action"><button type="button" class="rm-btn rm-btn-secondary rm-btn-wide" data-open-dialog="{{ kind }}-dialog" {{ 'disabled' if list|length < 2 }}>다른 레시피 선택</button></div>
+  {% elif guest %}
+    <p class="mt-2">고를 수 있는 공개 레시피가 부족해요.</p>
+    <div class="rm-card-action"><a class="rm-btn rm-btn-secondary rm-btn-wide" href="{{ url_for('main.index') }}">레시피 둘러보기</a></div>
   {% elif kind == 'own' %}
     <p class="mt-2">아직 내 레시피가 없어요.</p>
     <div class="rm-card-action"><a class="rm-btn rm-btn-secondary rm-btn-wide" href="{{ url_for('recipes.new') }}">레시피 등록하기</a></div>
@@ -22,7 +25,7 @@
 {% macro source_dialog(kind, title, list, current) %}
 <dialog class="rm-dialog" id="{{ kind }}-dialog" aria-labelledby="{{ kind }}-dialog-title">
   <h2 id="{{ kind }}-dialog-title">{{ title }}</h2>
-  <p class="rm-small rm-muted">조합에 사용할 레시피 하나를 고르세요.{% if kind == 'other' %} 공공 레시피는 일부만 보여요. 다른 공공 레시피는 레시피 둘러보기에서 찾은 뒤 ‘이 레시피와 조합’을 누르세요.{% endif %}</p>
+  <p class="rm-small rm-muted">조합에 사용할 레시피 하나를 고르세요.{% if kind == 'other' or guest %} 공공 레시피는 일부만 보여요. 다른 공공 레시피는 레시피 둘러보기에서 찾은 뒤 ‘이 레시피와 조합’을 누르세요.{% endif %}</p>
   {% if list|length > 8 %}
   <input type="search" class="form-control mt-3" placeholder="레시피 이름으로 찾기" aria-label="레시피 이름으로 찾기" data-dialog-filter="{{ kind }}">
   {% endif %}
@@ -46,6 +49,22 @@
   <p>원본의 재료와 조리법을 비교하고, 조합 목적에 맞게 다시 구성합니다.</p>
 </div>
 
+{% if guest %}
+<div class="rm-guest-note{{ ' is-empty' if remaining == 0 }}" role="status">
+  {% if remaining > 0 %}
+  <div><strong>로그인 없이 체험해 보세요.</strong> 공개 레시피 두 개를 골라 AI 조합 결과까지 볼 수 있어요.
+    <span class="rm-guest-left">오늘 남은 체험 <b>{{ remaining }}</b>/{{ daily_limit }}번</span></div>
+  <div class="rm-small rm-muted">만든 결과를 저장하거나 커뮤니티에 올릴 때만 로그인하면 돼요. 내 레시피와 섞으려면 가입한 뒤 레시피를 등록하세요.</div>
+  {% else %}
+  <div><strong>오늘 체험을 모두 썼어요.</strong> 무료로 가입하면 횟수 걱정 없이 계속 만들고, 결과를 내 레시피로 저장할 수 있어요.</div>
+  <div class="d-flex gap-2 flex-wrap mt-2">
+    <a class="rm-btn" href="{{ url_for('auth.register', next=url_for('mix.index')) }}">무료로 가입하기</a>
+    <a class="rm-btn rm-btn-secondary" href="{{ url_for('auth.login', next=url_for('mix.index')) }}">로그인</a>
+  </div>
+  {% endif %}
+</div>
+{% endif %}
+
 <form method="post" id="mix-form" action="{{ url_for('mix.index') }}" data-loading-form>
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <input type="hidden" name="own" id="own-id" value="{{ own.id if own }}">
@@ -55,8 +74,8 @@
       <div class="rm-panel">
         <div class="rm-panelhead"><span class="rm-stepnum">1</span><h2>레시피 선택</h2></div>
         <div class="rm-selection-grid">
-          {{ source_card('own', '내 레시피', own, own_list) }}
-          {{ source_card('other', '다른 사람의 레시피', other, other_list) }}
+          {{ source_card('own', '레시피 A' if guest else '내 레시피', own, own_list) }}
+          {{ source_card('other', '레시피 B' if guest else '다른 사람의 레시피', other, other_list) }}
         </div>
       </div>
 
@@ -79,12 +98,12 @@
     <aside class="rm-panel rm-summary">
       <h2>조합 요약</h2>
       <dl>
-        <dt>내 레시피</dt><dd id="summary-own">{{ own.title if own else '선택 안 함' }}</dd>
-        <dt>다른 사람의 레시피</dt><dd id="summary-other">{{ other.title if other else '선택 안 함' }}</dd>
+        <dt>{{ '레시피 A' if guest else '내 레시피' }}</dt><dd id="summary-own">{{ own.title if own else '선택 안 함' }}</dd>
+        <dt>{{ '레시피 B' if guest else '다른 사람의 레시피' }}</dt><dd id="summary-other">{{ other.title if other else '선택 안 함' }}</dd>
         <dt>분량</dt><dd id="summary-servings">{{ servings }}인분</dd>
       </dl>
       <div class="rm-subtle">AI 결과는 바로 저장되지 않아요. 재료 분량과 조리 순서를 확인한 뒤 저장하세요.</div>
-      <button class="rm-btn rm-btn-wide mt-3" {{ 'disabled' if not (own and other) }}>
+      <button class="rm-btn rm-btn-wide mt-3" {{ 'disabled' if not (own and other) or (guest and remaining == 0) }}>
         <span class="rm-idle">조합 레시피 만들기</span><span class="rm-loading">AI가 조합하는 중… (최대 1분)</span>
       </button>
       <p class="rm-small rm-muted mt-2" aria-live="polite" data-loading-status></p>
@@ -92,6 +111,6 @@
   </div>
 </form>
 
-{% if own_list|length > 1 %}{{ source_dialog('own', '내 레시피 선택', own_list, own) }}{% endif %}
-{% if other_list|length > 1 %}{{ source_dialog('other', '다른 사람의 공개 레시피 선택', other_list, other) }}{% endif %}
+{% if own_list|length > 1 %}{{ source_dialog('own', '레시피 A 선택' if guest else '내 레시피 선택', own_list, own) }}{% endif %}
+{% if other_list|length > 1 %}{{ source_dialog('other', '레시피 B 선택' if guest else '다른 사람의 공개 레시피 선택', other_list, other) }}{% endif %}
 {% endblock %}

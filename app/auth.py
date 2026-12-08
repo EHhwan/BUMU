@@ -37,7 +37,7 @@ def register():
             return render_template("auth/register.html", form=form), 409
         login_user(user)
         flash(f"{user.nickname}님, 가입을 환영해요! 🍳", "success")
-        return redirect(url_for("main.mypage"))
+        return redirect(_safe_next(request.args.get("next")) or url_for("main.mypage"))
     return render_template("auth/register.html", form=form), 400 if form.errors else 200
 
 

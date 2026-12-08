@@ -7,7 +7,7 @@
   <title>{% block title %}{{ SERVICE_NAME }}{% endblock %}</title>
   <meta name="description" content="{% block description %}두 레시피를 AI가 조리법에 맞게 합쳐 주는 레시피 커뮤니티. 실제로 만들어 본 사람들의 별점으로 순위를 매겨요.{% endblock %}">
   <link rel="canonical" href="{% block canonical %}{{ canonical_url() }}{% endblock %}">
-  {% if request.endpoint in ('auth.login', 'auth.register', 'main.mypage', 'recipes.new', 'recipes.edit', 'stats.dashboard', 'stats.offline', 'mix.index', 'mix.draft', 'mix.draft_compare', 'pantry.index') %}<meta name="robots" content="noindex">{% endif %}
+  {% if request.endpoint in ('auth.login', 'auth.register', 'main.mypage', 'recipes.new', 'recipes.edit', 'stats.dashboard', 'stats.offline', 'mix.index', 'mix.draft', 'mix.draft_compare', 'mix.guest_draft', 'mix.guest_compare', 'pantry.index') %}<meta name="robots" content="noindex">{% endif %}
   {% block robots %}{% endblock %}
   <meta property="og:type" content="{% block og_type %}website{% endblock %}">
   <meta property="og:site_name" content="{{ SERVICE_NAME }}">

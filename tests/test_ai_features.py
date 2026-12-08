@@ -51,8 +51,10 @@ def test_mix_prompt_has_both_recipes_and_servings(app, two):
 
 
 # ---------- 레시피 믹스 ----------
-def test_mix_requires_login(client, two):
-    assert mix(client, two).status_code == 302
+def test_mix_page_open_to_guests(client, two):
+    """로그인하지 않아도 믹스 화면이 열린다 (체험). 저장할 때만 로그인 — tests/test_guest_mix.py"""
+    page = client.get("/mix")
+    assert page.status_code == 200 and "레시피 A" in page.get_data(as_text=True)
 
 
 def test_mix_creates_draft_then_save(client, app, two, fake_ai):

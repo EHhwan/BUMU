@@ -86,6 +86,8 @@ def _valid_vid(value):
 def count_visit(response):
     """페이지를 연 횟수와 방문자 수를 센다. 통계가 실패해도 화면은 그대로 보낸다.
     관리자(ADMIN_USERNAMES)와 관리자로 로그인한 적 있는 브라우저는 세지 않는다."""
+    if request.endpoint == "stats.healthz":  # 서버 깨우기용 주소는 로그인 정보도 읽지 않는다 (DB 조회 0번)
+        return response
     _mark_staff(response)
     if not _countable(response) or _is_staff():
         return response

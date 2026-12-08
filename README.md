@@ -23,7 +23,7 @@
 | 전체 코드 | 이 저장소 | |
 | AI 기능 설명 | 무엇을 Gemini로 했는지, 왜 AI가 필요했는지 | [보고서 5장](docs/보고서.md#5-ai-기능-설명) |
 | 검증 기록 | AI 협업 검증 체크리스트, AI가 만든 초안과 직접 확인·수정한 내용 비교 (16건) | [검증 체크리스트](docs/검증_체크리스트.md) · [보고서 8장](docs/보고서.md#8-검증-기록-ai가-만든-초안-vs-내가-확인수정한-것) |
-| 테스트 | 자동 테스트 150개 통과 (SQLite·PostgreSQL) | [`tests/`](tests) |
+| 테스트 | 자동 테스트 156개 통과 (SQLite·PostgreSQL) | [`tests/`](tests) |
 
 ## 주요 기능
 
@@ -68,6 +68,7 @@ python run.py                         → http://127.0.0.1:5000
 | `FOODSAFETY_API_KEY` | (선택) 식품안전나라 인증키. 있으면 처음 켤 때 공공 레시피를 가져온다 |
 | `DATABASE_URL` | (선택) 비워 두면 SQLite 사용 |
 | `ADMIN_USERNAMES` | (선택) 방문 통계(`/stats`)를 볼 수 있는 아이디. 사이트에 가입한 내 아이디를 넣는다. 부적절한 후기도 지울 수 있다 |
+| `SITE_URL` | (선택) 사이트 주소. 검색용 대표 주소(canonical)·공유 미리보기·`sitemap.xml`에 쓴다. 비워 두면 접속한 주소 |
 | `GOOGLE_SITE_VERIFICATION` / `NAVER_SITE_VERIFICATION` | (선택) 구글 서치 콘솔·네이버 서치어드바이저 사이트 확인 값 (HTML 태그의 content 값) |
 
 - 예시 데이터: `python seed_demo.py` (내 컴퓨터에서 개발할 때만 쓰는 예시 사용자 3명, 레시피 6개)
@@ -99,7 +100,7 @@ app/
   auth.py              회원가입, 로그인, 로그아웃
   models.py            DB 테이블
   templates/, static/  화면
-tests/                 자동 테스트 150개
+tests/                 자동 테스트 156개
 docs/
   보고서.md / .docx    최종 보고서
   검증_체크리스트.md   AI 협업 검증 체크리스트

@@ -29,6 +29,9 @@ class Config:
 
     # 후기 사진 업로드 크기 제한 (사진 10MB + 글자). 넘으면 413 → 안내 문구
     MAX_CONTENT_LENGTH = 12 * 1024 * 1024
+    # 사이트 주소 (예: https://recipe-mix-65dy.onrender.com). 검색용 대표 주소·공유 미리보기·사이트 지도에 쓴다.
+    # 코드에 적지 않고 환경변수로 받으며, 비워 두면 요청이 들어온 주소를 그대로 쓴다.
+    SITE_URL = os.environ.get("SITE_URL", "").strip().rstrip("/")
     # 구글 서치 콘솔·네이버 서치어드바이저 사이트 소유 확인 값 (HTML 태그 방식의 content 값만)
     GOOGLE_SITE_VERIFICATION = os.environ.get("GOOGLE_SITE_VERIFICATION", "").strip()
     NAVER_SITE_VERIFICATION = os.environ.get("NAVER_SITE_VERIFICATION", "").strip()

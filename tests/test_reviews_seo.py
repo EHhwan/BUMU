@@ -288,3 +288,70 @@ def test_stats_dashboard_counts_reviews(app, client, make_user, make_recipe):
     login(client, "boss01")
     html = client.get("/stats").get_data(as_text=True)
     assert "만들어 봤어요 후기 (사진)" in html and "<dd>1 (1)</dd>" in html
+
+
+# ---------- 검색 노출 · 링크 공유 (SITE_URL, robots, sitemap, 메타 태그, 기본 이미지, healthz) ----------
+
+def test_site_url_from_env_is_used_everywhere(app, client, make_user, make_recipe):
+    rid = make_recipe(make_user(), title="김치볶음밥")
+    app.config["SITE_URL"] = "https://example-recipe.site"
+    robots = client.get("/robots.txt").get_data(as_text=True)
+    assert "Sitemap: https://example-recipe.site/sitemap.xml" in robots
+    xml = client.get("/sitemap.xml").get_data(as_text=True)
+    assert f"<loc>https://example-recipe.site/recipes/{rid}</loc>" in xml and "localhost" not in xml
+    html = client.get(f"/recipes/{rid}?utm=kakao").get_data(as_text=True)
+    assert f'<link rel="canonical" href="https://example-recipe.site/recipes/{rid}">' in html  # 꼬리표(?utm)는 뺀다
+    assert f'<meta property="og:url" content="https://example-recipe.site/recipes/{rid}">' in html
+    assert '<meta property="og:image" content="https://example-recipe.site/static/og-image.jpg">' in html
+    assert "localhost" not in html.split("</head>")[0]
+    public = client.get("/?source=public&page=3&sort=made").get_data(as_text=True)
+    assert '<link rel="canonical" href="https://example-recipe.site/?source=public">' in public
+
+
+def test_every_page_has_share_tags(app, client, make_user, make_recipe):
+    rid = make_recipe(make_user(), title="김치볶음밥")
+    for path in ("/", "/?source=public", f"/recipes/{rid}", "/login", "/register", "/mix", "/pantry"):
+        head = client.get(path, follow_redirects=True).get_data(as_text=True).split("</head>")[0]
+        for tag in ('name="description"', 'rel="canonical"', 'property="og:title"', 'property="og:description"',
+                    'property="og:image"', 'property="og:url"', 'name="twitter:card" content="summary_large_image"'):
+            assert tag in head, (path, tag)
+
+
+def test_recipe_without_photo_uses_default_image_and_own_text(client, make_user, make_recipe):
+    rid = make_recipe(make_user(), title="들기름 비빔국수")
+    head = client.get(f"/recipes/{rid}").get_data(as_text=True).split("</head>")[0]
+    assert '<meta property="og:title" content="들기름 비빔국수 레시피 · 만드는 법 · 레시피 믹스">' in head
+    assert re.search(r'<meta property="og:description" content="설명 재료: 밥, 김치, 대파">', head)
+    assert '/static/og-image.jpg"' in head
+
+
+def test_default_share_image_is_1200x630(client):
+    r = client.get("/static/og-image.jpg")
+    assert r.status_code == 200
+    assert Image.open(io.BytesIO(r.data)).size == (1200, 630)
+
+
+def test_robots_blocks_personal_pages_and_sitemap_scope(client, make_user, make_recipe):
+    body = client.get("/robots.txt").get_data(as_text=True)
+    for path in ("/login", "/register", "/mix", "/me", "/pantry", "/stats"):
+        assert f"Disallow: {path}\n" in body
+    assert "User-agent: *\nAllow: /" in body
+    pub = make_recipe(make_user(), title="공개")
+    xml = client.get("/sitemap.xml").get_data(as_text=True)
+    locs = re.findall(r"<loc>([^<]+)</loc>", xml)
+    assert locs == ["http://localhost/", "http://localhost/?source=public", f"http://localhost/recipes/{pub}"]
+    assert xml.count("<lastmod>") == 2  # 첫 화면(커뮤니티 레시피가 있음) + 레시피 1개. 공공 레시피가 없으면 생략
+
+
+def test_healthz_reads_nothing_from_db_even_when_logged_in(app, client, make_user, monkeypatch):
+    make_user()
+    login(client)  # 로그인 쿠키가 있어도 사용자 정보를 읽지 않는다
+
+    def no_db(*_a, **_k):
+        raise AssertionError("healthz 가 DB 를 썼어요")
+    from app import extensions
+    monkeypatch.setattr(extensions.db.session, "execute", no_db)
+    monkeypatch.setattr(extensions.db.session, "get", no_db)
+    monkeypatch.setattr(extensions.db.session, "scalar", no_db)
+    r = client.get("/healthz")
+    assert r.status_code == 200 and r.get_data(as_text=True) == "ok"

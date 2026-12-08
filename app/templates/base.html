@@ -6,8 +6,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}{{ SERVICE_NAME }}{% endblock %}</title>
   <meta name="description" content="{% block description %}두 레시피를 AI가 조리법에 맞게 합치고, 가진 재료에 맞게 바꿔 주는 레시피 커뮤니티. 실제로 만들어 본 사람들의 별점과 후기로 순위를 매겨요.{% endblock %}">
-  <link rel="canonical" href="{% block canonical %}{{ request.base_url }}{% endblock %}">
-  {% if request.endpoint in ('auth.login', 'auth.register', 'main.mypage', 'recipes.new', 'recipes.edit', 'stats.dashboard', 'stats.offline') %}<meta name="robots" content="noindex">{% endif %}
+  <link rel="canonical" href="{% block canonical %}{{ canonical_url() }}{% endblock %}">
+  {% if request.endpoint in ('auth.login', 'auth.register', 'main.mypage', 'recipes.new', 'recipes.edit', 'stats.dashboard', 'stats.offline', 'mix.index', 'mix.draft', 'mix.draft_compare', 'pantry.index') %}<meta name="robots" content="noindex">{% endif %}
   {% block robots %}{% endblock %}
   <meta property="og:type" content="{% block og_type %}website{% endblock %}">
   <meta property="og:site_name" content="{{ SERVICE_NAME }}">
@@ -15,8 +15,12 @@
   <meta property="og:title" content="{{ self.title() }}">
   <meta property="og:description" content="{{ self.description() }}">
   <meta property="og:url" content="{{ self.canonical() }}">
-  <meta property="og:image" content="{% block og_image %}{{ url_for('static', filename='og-cover.jpg', _external=True) }}{% endblock %}">
+  <meta property="og:image" content="{% block og_image %}{{ abs_url('static', filename='og-image.jpg') }}{% endblock %}">
+  <meta property="og:image:alt" content="{{ SERVICE_NAME }}">
   <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="{{ self.title() }}">
+  <meta name="twitter:description" content="{{ self.description() }}">
+  <meta name="twitter:image" content="{{ self.og_image() }}">
   {% if config.GOOGLE_SITE_VERIFICATION %}<meta name="google-site-verification" content="{{ config.GOOGLE_SITE_VERIFICATION }}">{% endif %}
   {% if config.NAVER_SITE_VERIFICATION %}<meta name="naver-site-verification" content="{{ config.NAVER_SITE_VERIFICATION }}">{% endif %}
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none' stroke='%230a0a0a' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='13' cy='18' r='9'/%3E%3Cpath d='M20 11.5 29 4'/%3E%3C/svg%3E">

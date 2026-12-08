@@ -1,12 +1,35 @@
 """검색(구글·네이버)에 잘 잡히게 하기: 레시피 페이지의 제목·설명·대표 사진·구조화 데이터(schema.org Recipe),
 그리고 검색 로봇에게 알려 주는 robots.txt 와 사이트 지도(sitemap.xml)."""
-from flask import Blueprint, make_response, render_template_string, url_for
+from flask import Blueprint, current_app, make_response, render_template_string, request, url_for
+from sqlalchemy import func
 
 from .extensions import db
 from .models import Recipe
 from .recipe_util import format_amount
 
 bp = Blueprint("seo", __name__)
+
+DEFAULT_IMAGE = "og-image.jpg"  # static/ 안의 기본 공유 이미지 (1200×630)
+
+
+def site_url():
+    """사이트 주소 (끝에 / 없음). 환경변수 SITE_URL 을 쓰고, 없으면 지금 요청이 들어온 주소를 쓴다.
+    배포 주소를 코드에 적어 두지 않기 위해서다 (주소가 바뀌어도 환경변수만 고치면 된다)."""
+    return (current_app.config.get("SITE_URL") or request.url_root).rstrip("/")
+
+
+@bp.app_template_global()
+def abs_url(endpoint, **values):
+    """검색 로봇·공유 미리보기용 전체 주소: SITE_URL + url_for(...)"""
+    return site_url() + url_for(endpoint, **values)
+
+
+@bp.app_template_global()
+def canonical_url():
+    """이 페이지의 대표 주소. 검색어·정렬·페이지 같은 조건은 빼고, 공공 레시피 칸만 구분한다."""
+    if request.endpoint == "main.index" and request.args.get("source") == "public":
+        return abs_url("main.index", source="public")
+    return site_url() + request.path
 
 DEFAULT_DESCRIPTION = ("두 레시피를 AI가 조리법에 맞게 합치고, 가진 재료에 맞게 바꿔 주는 레시피 커뮤니티. "
                        "실제로 만들어 본 사람들의 별점과 후기로 순위를 매겨요.")
@@ -39,8 +62,8 @@ def recipe_seo(r, review, reviews):
     description = _cut(" ".join(p for p in parts if p), 150) or DEFAULT_DESCRIPTION
 
     photo_id = review.get("photo") if review else None
-    image = (url_for("recipes.review_photo", review_id=photo_id, _external=True) if photo_id
-             else url_for("static", filename="og-cover.jpg", _external=True))
+    image = (abs_url("recipes.review_photo", review_id=photo_id) if photo_id
+             else abs_url("static", filename=DEFAULT_IMAGE))
 
     jsonld = None
     if r.is_public:  # 비공개 레시피는 검색에 내보내지 않는다
@@ -52,7 +75,7 @@ def recipe_seo(r, review, reviews):
             "recipeYield": f"{r.servings}인분",
             "recipeIngredient": [f"{i.name} {format_amount(i.quantity, i.unit)}".strip() for i in r.ingredients],
             "recipeInstructions": [{"@type": "HowToStep", "position": s.number, "text": s.content} for s in r.steps],
-            "url": url_for("recipes.detail", recipe_id=r.id, _external=True),
+            "url": abs_url("recipes.detail", recipe_id=r.id),
         }
         if r.cook_time_min:
             jsonld["totalTime"] = f"PT{r.cook_time_min}M"
@@ -75,10 +98,13 @@ def robots():
     body = "\n".join([
         "User-agent: *",
         "Allow: /",
-        "Disallow: /me", "Disallow: /login", "Disallow: /register", "Disallow: /logout",
-        "Disallow: /stats", "Disallow: /recipes/new", "Disallow: /app", "Disallow: /healthz", "Disallow: /offline",
-        "Disallow: /*/edit", "Disallow: /*?q=", "Disallow: /*&q=",
-        f"Sitemap: {url_for('seo.sitemap', _external=True)}", ""])
+        # 로그인해야 쓰거나 사람마다 결과가 다른 개인용 페이지는 검색에서 뺀다
+        "Disallow: /login", "Disallow: /register", "Disallow: /logout", "Disallow: /me",
+        "Disallow: /mix", "Disallow: /ai/", "Disallow: /pantry", "Disallow: /api/",
+        "Disallow: /recipes/new", "Disallow: /*/edit", "Disallow: /stats",
+        "Disallow: /app", "Disallow: /healthz", "Disallow: /offline",
+        "Disallow: /*?q=", "Disallow: /*&q=",
+        f"Sitemap: {abs_url('seo.sitemap')}", ""])
     resp = make_response(body)
     resp.mimetype = "text/plain"
     return resp
@@ -95,15 +121,17 @@ SITEMAP = """<?xml version="1.0" encoding="UTF-8"?>
 
 @bp.route("/sitemap.xml")
 def sitemap():
-    """검색 로봇에게 알려 줄 주소 목록: 첫 화면, 주요 기능, 공개된 모든 레시피 (커뮤니티 + 공공)"""
-    urls = [(url_for("main.index", _external=True), None),
-            (url_for("main.index", source="public", _external=True), None),
-            (url_for("mix.index", _external=True), None),
-            (url_for("pantry.index", _external=True), None)]
+    """검색 로봇에게 알려 줄 주소 목록 (DB 에서 그때그때 만든다): 첫 화면, 공공 레시피 목록, 공개된 모든 레시피 상세.
+    lastmod 는 그 페이지 내용이 마지막으로 바뀐 날짜: 목록은 그 목록에 있는 레시피 중 가장 최근에 바뀐 날."""
+    def newest(*where):
+        d = db.session.scalar(db.select(func.max(Recipe.updated_at)).where(Recipe.is_public.is_(True), *where))
+        return d.date().isoformat() if d else None
+
+    urls = [(abs_url("main.index"), newest(Recipe.origin != "public")),
+            (abs_url("main.index", source="public"), newest(Recipe.origin == "public"))]
     rows = db.session.execute(db.select(Recipe.id, Recipe.updated_at).where(Recipe.is_public.is_(True))
                               .order_by(Recipe.id)).all()
-    urls += [(url_for("recipes.detail", recipe_id=rid, _external=True), updated.date().isoformat())
-             for rid, updated in rows]
+    urls += [(abs_url("recipes.detail", recipe_id=rid), updated.date().isoformat()) for rid, updated in rows]
     resp = make_response(render_template_string(SITEMAP, urls=urls))
     resp.mimetype = "application/xml"
     resp.headers["Cache-Control"] = "public, max-age=3600"

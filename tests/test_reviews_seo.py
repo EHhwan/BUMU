@@ -278,6 +278,18 @@ def test_site_verification_tags(app, client):
     assert '<meta name="naver-site-verification" content="n-xyz">' in html
 
 
+def test_google_verification_on_every_page_and_hidden_when_empty(app, client, make_user, make_recipe):
+    rid = make_recipe(make_user())
+    pages = ("/", "/?source=public", f"/recipes/{rid}", "/login", "/register", "/pantry")
+    app.config["GOOGLE_SITE_VERIFICATION"] = ""
+    for path in pages:
+        assert "google-site-verification" not in client.get(path).get_data(as_text=True), path
+    app.config["GOOGLE_SITE_VERIFICATION"] = "token-123"
+    for path in pages:
+        head = client.get(path).get_data(as_text=True).split("</head>")[0]
+        assert '<meta name="google-site-verification" content="token-123">' in head, path
+
+
 def test_stats_dashboard_counts_reviews(app, client, make_user, make_recipe):
     _, _, rid = setup_two(make_user, make_recipe)
     make_user(username="boss01", nickname="운영자")

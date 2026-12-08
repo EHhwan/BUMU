@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}{{ SERVICE_NAME }}{% endblock %}</title>
-  <meta name="description" content="{% block description %}두 레시피를 AI가 조리법에 맞게 합치고, 가진 재료에 맞게 바꿔 주는 레시피 커뮤니티. 실제로 만들어 본 사람들의 별점과 후기로 순위를 매겨요.{% endblock %}">
+  <meta name="description" content="{% block description %}두 레시피를 AI가 조리법에 맞게 합쳐 주는 레시피 커뮤니티. 실제로 만들어 본 사람들의 별점으로 순위를 매겨요.{% endblock %}">
   <link rel="canonical" href="{% block canonical %}{{ canonical_url() }}{% endblock %}">
   {% if request.endpoint in ('auth.login', 'auth.register', 'main.mypage', 'recipes.new', 'recipes.edit', 'stats.dashboard', 'stats.offline', 'mix.index', 'mix.draft', 'mix.draft_compare', 'pantry.index') %}<meta name="robots" content="noindex">{% endif %}
   {% block robots %}{% endblock %}

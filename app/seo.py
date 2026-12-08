@@ -31,8 +31,10 @@ def canonical_url():
         return abs_url("main.index", source="public")
     return site_url() + request.path
 
-DEFAULT_DESCRIPTION = ("두 레시피를 AI가 조리법에 맞게 합치고, 가진 재료에 맞게 바꿔 주는 레시피 커뮤니티. "
-                       "실제로 만들어 본 사람들의 별점과 후기로 순위를 매겨요.")
+# 네이버 서치어드바이저 권장: 제목 40자, 설명 80자 이내 (구글 검색 결과에서도 잘리지 않는 길이)
+TITLE_MAX = 40
+DESC_MAX = 80
+DEFAULT_DESCRIPTION = "두 레시피를 AI가 조리법에 맞게 합쳐 주는 레시피 커뮤니티. 실제로 만들어 본 사람들의 별점으로 순위를 매겨요."
 
 
 def _cut(text, n):
@@ -51,15 +53,19 @@ def mix_pair(r):
 def recipe_seo(r, review, reviews):
     """레시피 상세 페이지의 제목·설명·대표 사진·구조화 데이터"""
     pair = mix_pair(r)
+    # 40자 안에 들어가는 것 중 가장 자세한 제목을 쓴다
     if pair:
-        title = f"{r.title} ({pair[0]} + {pair[1]} 믹스) 레시피 · 레시피 믹스"
+        mix = f"{pair[0]} + {pair[1]} 믹스"
+        options = [f"{r.title} ({mix}) 레시피 · 레시피 믹스", f"{r.title} ({mix}) 레시피", f"{r.title} 레시피 · {mix}"]
     else:
-        title = f"{r.title} 레시피 · 만드는 법 · 레시피 믹스"
+        options = [f"{r.title} 레시피 · 만드는 법 · 레시피 믹스"]
+    options += [f"{r.title} 레시피 · 레시피 믹스", f"{r.title} 레시피"]
+    title = next((t for t in options if len(t) <= TITLE_MAX), _cut(options[-1], TITLE_MAX))
     names = ", ".join(i.name for i in r.ingredients[:8])
     parts = [r.description, f"재료: {names}" if names else ""]
     if review and review.get("count"):
         parts.append(f"실제로 만들어 본 사람 {review['count']}명, 평균 {review['avg']}점.")
-    description = _cut(" ".join(p for p in parts if p), 150) or DEFAULT_DESCRIPTION
+    description = _cut(" ".join(p for p in parts if p), DESC_MAX) or DEFAULT_DESCRIPTION
 
     photo_id = review.get("photo") if review else None
     image = (abs_url("recipes.review_photo", review_id=photo_id) if photo_id

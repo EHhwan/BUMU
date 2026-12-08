@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "_macros.html" import recipe_grid, rank_card, empty with context %}
-{% block title %}{{ SERVICE_NAME }} · 실제로 만들어 본 사람들이 고른 레시피와 AI 레시피 조합{% endblock %}
+{% block title %}{% if filters.source == 'public' %}공공 레시피 {{ '{:,}'.format(totals.public) }}개 · 영양 정보까지 · {{ SERVICE_NAME }}{% else %}{{ SERVICE_NAME }} · 만들어 본 사람들이 고른 레시피와 AI 조합{% endif %}{% endblock %}
+{% block description %}{% if filters.source == 'public' %}식품의약품안전처 레시피 {{ '{:,}'.format(totals.public) }}개를 재료·영양 정보와 함께 보고, 내 레시피와 AI로 합쳐 보세요.{% else %}{{ super() }}{% endif %}{% endblock %}
 {% block robots %}{% if filtered %}<meta name="robots" content="noindex, follow">{% endif %}{% endblock %}
 
 {% block content %}

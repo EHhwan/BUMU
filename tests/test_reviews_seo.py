@@ -239,7 +239,8 @@ def test_mix_recipe_title_names_both_sources(app, client, make_user, make_recipe
                      RecipeSource(position=2, source_title="대파 달걀 덮밥", source_author="민수")]
         db.session.commit()
     html = client.get(f"/recipes/{rid}").get_data(as_text=True)
-    assert "<title>대파 달걀 김치볶음밥 (김치볶음밥 + 대파 달걀 덮밥 믹스) 레시피 · 레시피 믹스</title>" in html
+    # 40자를 넘지 않게 사이트 이름은 빼고, 원본 두 개 이름은 남긴다
+    assert "<title>대파 달걀 김치볶음밥 (김치볶음밥 + 대파 달걀 덮밥 믹스) 레시피</title>" in html
 
 
 def test_private_recipe_has_no_structured_data(client, make_user, make_recipe):
@@ -367,3 +368,32 @@ def test_healthz_reads_nothing_from_db_even_when_logged_in(app, client, make_use
     monkeypatch.setattr(extensions.db.session, "scalar", no_db)
     r = client.get("/healthz")
     assert r.status_code == 200 and r.get_data(as_text=True) == "ok"
+
+
+def _head_values(html):
+    head = html.split("</head>")[0]
+    get = lambda pat: re.search(pat, head).group(1)  # noqa: E731
+    return (get(r"<title>([^<]*)</title>"), get(r'<meta name="description" content="([^"]*)"'),
+            get(r'<meta property="og:title" content="([^"]*)"'), get(r'<meta property="og:description" content="([^"]*)"'))
+
+
+def test_titles_and_descriptions_fit_naver_limits(app, client, make_user, make_recipe):
+    """네이버 서치어드바이저 권장 길이: 제목 40자, 설명 80자 이내"""
+    a = make_user()
+    long_title = "할머니 비법 매콤달콤 고추장 돼지 불고기 덮밥"
+    rid = make_recipe(a, title=long_title, origin="ai_mix")
+    with app.app_context():
+        r = db.session.get(Recipe, rid)
+        r.description = "아주 긴 설명 " * 30
+        r.sources = [RecipeSource(position=1, source_title="고추장 불고기 덮밥 정식", source_author="요리왕"),
+                     RecipeSource(position=2, source_title="간장 돼지 불고기 덮밥 정식", source_author="민수")]
+        db.session.commit()
+    for path in ("/", "/?source=public", f"/recipes/{rid}", "/login", "/pantry"):
+        title, desc, og_title, og_desc = _head_values(client.get(path).get_data(as_text=True))
+        assert 0 < len(title) <= 40, (path, title)
+        assert 0 < len(desc) <= 80, (path, desc)
+        assert (og_title, og_desc) == (title, desc)
+    title, *_ = _head_values(client.get(f"/recipes/{rid}").get_data(as_text=True))
+    assert title.startswith(long_title)
+    public_title, public_desc, *_ = _head_values(client.get("/?source=public").get_data(as_text=True))
+    assert public_title.startswith("공공 레시피") and "식품의약품안전처" in public_desc

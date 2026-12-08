@@ -109,6 +109,19 @@ def count_visit(response):
     return response
 
 
+# ---------- 서버 깨어 있게 하기 ----------
+
+@bp.route("/healthz")
+def healthz():
+    """서버가 살아 있는지만 알려 주는 주소. DB 를 전혀 건드리지 않는다.
+    Render 상태 검사와 외부 예약 호출(cron)이 이 주소를 쓰면, 웹 서버는 깨어 있어도
+    Neon DB 는 사람이 들어올 때만 일해서 무료 사용 시간을 아낀다."""
+    resp = make_response("ok", 200)
+    resp.mimetype = "text/plain"
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
 # ---------- 홈 화면에 추가 (PWA) ----------
 
 @bp.route("/app")

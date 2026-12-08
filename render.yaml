@@ -10,7 +10,7 @@ services:
     # AI 믹스는 1분 가까이 걸릴 수 있어 요청 제한 시간을 120초로 늘린다 (기본 30초면 중간에 끊김).
     # 무료 플랜 메모리(512MB)에 맞춰 프로세스 1개 + 스레드 4개로 여러 요청을 함께 처리한다.
     startCommand: gunicorn run:app --workers 1 --threads 4 --timeout 120
-    healthCheckPath: /
+    healthCheckPath: /healthz   # DB 를 건드리지 않는 가벼운 확인 주소
     envVars:
       - key: SECRET_KEY
         generateValue: true       # Render 가 긴 임의 문자열을 만들어 준다

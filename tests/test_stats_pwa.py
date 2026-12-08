@@ -181,3 +181,16 @@ def test_server_start_does_not_create_demo_accounts(monkeypatch):
     assert "seed_demo" not in src.replace("seed_demo.py", "")
     yml = (pathlib.Path(__file__).resolve().parent.parent / "render.yaml").read_text(encoding="utf-8")
     assert "SEED_DEMO" not in yml
+
+
+def test_healthz_is_light_and_not_counted(app, client, day, monkeypatch):
+    """서버 깨우기용 주소는 DB 를 쓰지 않고, 방문으로 세지도 않는다."""
+    def no_db(*_a, **_k):
+        raise AssertionError("healthz 가 DB 를 썼어요")
+    monkeypatch.setattr(db.session, "execute", no_db)
+    monkeypatch.setattr(db.session, "scalar", no_db)
+    r = client.get("/healthz", headers=BROWSER)
+    assert r.status_code == 200 and r.get_data(as_text=True) == "ok"
+    assert r.mimetype == "text/plain" and "no-store" in r.headers["Cache-Control"]
+    monkeypatch.undo()
+    assert stat(app, day["d"]) is None

@@ -32,6 +32,11 @@ def _upgrade_schema():
             conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_recipes_external_id ON recipes (external_id)"))
         if "extra_info" not in cols:
             conn.execute(text("ALTER TABLE recipes ADD COLUMN extra_info TEXT"))
+    # 관리자 '이용 정지' 칸. 기존 사용자는 모두 정지 안 됨(FALSE)으로 채워진다.
+    user_cols = {c["name"] for c in inspect(db.engine).get_columns("users")}
+    if "is_blocked" not in user_cols:
+        with db.engine.begin() as conn:
+            conn.execute(text("ALTER TABLE users ADD COLUMN is_blocked BOOLEAN NOT NULL DEFAULT FALSE"))
     # 후기 사진을 외부 저장소로 옮기면서 생긴 칸. 이미 쓰던 reviews 표에 칸만 더하므로 기존 후기·사진은 그대로다.
     review_cols = {c["name"] for c in inspect(db.engine).get_columns("reviews")}
     with db.engine.begin() as conn:
@@ -74,6 +79,7 @@ def create_app(overrides=None):
     login_manager.login_message_category = "warning"
 
     from . import models  # noqa: F401  (create_all 이 테이블을 알 수 있게 모델을 불러온다)
+    from .admin import bp as admin_bp
     from .auth import bp as auth_bp
     from .main import bp as main_bp
     from .mix import bp as mix_bp
@@ -82,12 +88,13 @@ def create_app(overrides=None):
     from .seo import bp as seo_bp
     from .stats import bp as stats_bp
     from .stats import is_admin
-    for bp in (main_bp, auth_bp, recipes_bp, mix_bp, pantry_bp, stats_bp, seo_bp):
+    for bp in (main_bp, auth_bp, recipes_bp, mix_bp, pantry_bp, stats_bp, seo_bp, admin_bp):
         app.register_blueprint(bp)
 
     @login_manager.user_loader
     def load_user(user_id):
-        return db.session.get(models.User, int(user_id))
+        user = db.session.get(models.User, int(user_id))
+        return None if user is None or user.is_blocked else user  # 정지되면 이미 로그인한 상태도 풀린다
 
     @app.context_processor
     def inject_globals():

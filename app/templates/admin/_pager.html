@@ -1,0 +1,7 @@
+{% if page.pages > 1 %}
+<nav class="rm-admin-pager" aria-label="페이지">
+  {% if page.has_prev %}<a class="rm-btn rm-btn-secondary rm-btn-sm" href="{{ url_with(page=page.prev_num) }}">← 이전</a>{% endif %}
+  <span class="rm-small rm-muted">{{ page.page }} / {{ page.pages }}쪽 · 모두 {{ page.total }}개</span>
+  {% if page.has_next %}<a class="rm-btn rm-btn-secondary rm-btn-sm" href="{{ url_with(page=page.next_num) }}">다음 →</a>{% endif %}
+</nav>
+{% endif %}

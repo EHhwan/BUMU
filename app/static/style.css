@@ -683,3 +683,22 @@ mark.rm-ink { background: linear-gradient(transparent 30%, var(--rm-mint-tint) 3
 .rm-step-row { display: flex; gap: 16px; align-items: flex-start; justify-content: space-between; }
 .rm-step-img { flex: none; width: 160px; height: 120px; object-fit: cover; border-radius: var(--rm-r-sm); background: var(--rm-card); }
 @media (max-width: 575px) { .rm-step-row { flex-direction: column; } .rm-step-img { width: 100%; height: auto; aspect-ratio: 4 / 3; } }
+
+/* ---------- 관리자 화면 ---------- */
+.rm-admin-tabs { margin-top: 0; }
+.rm-admin-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin: 8px 0 24px; }
+.rm-admin-two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.rm-admin-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 0; }
+.rm-admin-list li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--rm-divider); font-size: 14px; flex-wrap: wrap; }
+.rm-admin-list li b { font-variant-numeric: tabular-nums; color: var(--rm-ink); }
+.rm-ok { color: var(--rm-mint-text) !important; }
+.rm-warn { color: var(--rm-danger) !important; }
+.rm-admin-filter { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+.rm-admin-filter .form-control { max-width: 280px; }
+.rm-admin-table td { vertical-align: middle; }
+.rm-admin-table td:first-child { max-width: 260px; white-space: normal; }
+.rm-admin-actions { display: flex; gap: 6px; justify-content: flex-end; }
+.rm-admin-actions form { margin: 0; }
+.rm-admin-blocked td { color: var(--rm-caption); background: #fbefee; }
+.rm-admin-pager { display: flex; gap: 12px; align-items: center; justify-content: center; margin: 16px 0; }
+@media (max-width: 1023px) { .rm-admin-kpis { grid-template-columns: 1fr 1fr; } .rm-admin-two { grid-template-columns: 1fr; } }

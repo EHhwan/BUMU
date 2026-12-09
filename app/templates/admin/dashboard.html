@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}관리 · {{ SERVICE_NAME }}{% endblock %}
+{% block content %}
+{% include "admin/_tabs.html" %}
+
+<h2 class="h5 mt-2">오늘</h2>
+<div class="rm-admin-kpis">
+  <div class="rm-stat-card"><h2>가입</h2><div class="rm-stat-big">{{ today_counts.signups }}<small>명</small></div></div>
+  <div class="rm-stat-card"><h2>새 레시피</h2><div class="rm-stat-big">{{ today_counts.recipes }}<small>개</small></div></div>
+  <div class="rm-stat-card"><h2>만들어 봤어요 후기</h2><div class="rm-stat-big">{{ today_counts.reviews }}<small>개</small></div></div>
+  <div class="rm-stat-card"><h2>AI 사용</h2><div class="rm-stat-big">{{ today_counts.ai_member + today_counts.ai_guest }}<small>번</small></div>
+    <p class="rm-small rm-muted mb-0">회원 {{ today_counts.ai_member }} · 비로그인 체험 {{ today_counts.ai_guest }}</p></div>
+</div>
+
+<div class="rm-admin-two">
+  <section class="rm-panel">
+    <h2 class="h5">최근 7일 AI 사용</h2>
+    <p class="rm-small rm-muted">Gemini 무료 사용량은 하루 한도가 있어요. 갑자기 늘면 아래 ‘오늘 AI를 많이 쓴 회원’을 확인하세요.</p>
+    <table class="rm-stat-table">
+      <thead><tr><th>날짜</th><th>회원</th><th>체험</th><th>합계</th></tr></thead>
+      <tbody>
+      {% for r in ai_week %}
+        <tr><td>{{ r.day.strftime('%m.%d') }} ({{ '월화수목금토일'[r.day.weekday()] }})</td><td>{{ r.member }}</td><td>{{ r.guest }}</td>
+          <td><span class="rm-stat-bar" style="width: {{ ((r.member + r.guest) / (ai_peak or 1) * 80) | round | int }}px" aria-hidden="true"></span>{{ r.member + r.guest }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <h3 class="h6 mt-4">오늘 AI를 많이 쓴 회원</h3>
+    {% if top_ai %}
+    <ul class="rm-admin-list">{% for u, n in top_ai %}<li><a href="{{ url_for('admin.users', q=u.username) }}">{{ u.nickname }} <span class="rm-muted">({{ u.username }})</span></a><b>{{ n }}번</b></li>{% endfor %}</ul>
+    {% else %}<p class="rm-small rm-muted">오늘은 아직 없어요.</p>{% endif %}
+  </section>
+
+  <section class="rm-panel">
+    <h2 class="h5">상태 점검</h2>
+    <ul class="rm-admin-list">
+      <li>공공 레시피<b>{{ '{:,}'.format(public.total) }}개</b></li>
+      <li>그중 사진 있는 레시피<b>{{ '{:,}'.format(public.with_photo) }}개</b></li>
+      <li>다시 정리가 필요한 공공 레시피 <span class="rm-small rm-muted">(서버를 켤 때 자동 정리)</span><b class="{{ 'rm-warn' if public.outdated }}">{{ public.outdated }}개</b></li>
+      <li>공공 레시피 마지막 정리<b>{{ public.updated|kst('%Y.%m.%d %H:%M') if public.updated else '-' }}</b></li>
+    </ul>
+    <h3 class="h6 mt-4">설정</h3>
+    <ul class="rm-admin-list">
+      {% for name, ok in settings %}<li>{{ name }}<b class="{{ 'rm-ok' if ok else 'rm-warn' }}">{{ '설정됨' if ok else '없음' }}</b></li>{% endfor %}
+    </ul>
+    <h3 class="h6 mt-4">전체</h3>
+    <ul class="rm-admin-list">
+      <li>가입자<b>{{ totals.users }}명{% if totals.blocked %} (정지 {{ totals.blocked }}){% endif %}</b></li>
+      <li>커뮤니티 레시피<b>{{ totals.community }}개 (AI {{ totals.ai }})</b></li>
+      <li>후기<b>{{ totals.reviews }}개 (사진 {{ totals.photo_reviews }})</b></li>
+    </ul>
+  </section>
+</div>
+
+<div class="rm-admin-two mt-4">
+  <section class="rm-panel">
+    <div class="d-flex justify-content-between align-items-center"><h2 class="h5 mb-0">최근 레시피</h2><a class="rm-small" href="{{ url_for('admin.recipes') }}">모두 보기 →</a></div>
+    <ul class="rm-admin-list mt-2">{% for r in recent_recipes %}<li><a href="{{ url_for('recipes.detail', recipe_id=r.id) }}">{{ r.title }}</a><span class="rm-small rm-muted">{{ r.author.nickname }} · {{ r.created_at|kst('%m.%d %H:%M') }}{{ ' · 나만 보기' if not r.is_public }}</span></li>{% else %}<li class="rm-muted">없어요</li>{% endfor %}</ul>
+  </section>
+  <section class="rm-panel">
+    <div class="d-flex justify-content-between align-items-center"><h2 class="h5 mb-0">최근 후기</h2><a class="rm-small" href="{{ url_for('admin.reviews') }}">모두 보기 →</a></div>
+    <ul class="rm-admin-list mt-2">{% for v in recent_reviews %}<li><a href="{{ url_for('recipes.detail', recipe_id=v.recipe_id) }}#reviews">{{ v.recipe.title }}</a><span class="rm-small rm-muted">★{{ v.rating }} · {{ v.user.nickname }}{{ ' · 사진' if v.has_photo }} · {{ v.created_at|kst('%m.%d %H:%M') }}</span></li>{% else %}<li class="rm-muted">없어요</li>{% endfor %}</ul>
+  </section>
+</div>
+{% endblock %}

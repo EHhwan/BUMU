@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% from "_macros.html" import stars with context %}
+{% block title %}후기 관리 · {{ SERVICE_NAME }}{% endblock %}
+{% block content %}
+{% include "admin/_tabs.html" %}
+<div class="rm-chips mb-3">
+  <a class="rm-chip" aria-pressed="{{ 'false' if photo_only else 'true' }}" href="{{ url_for('admin.reviews') }}">모든 후기</a>
+  <a class="rm-chip" aria-pressed="{{ 'true' if photo_only else 'false' }}" href="{{ url_for('admin.reviews', photo=1) }}">사진 있는 후기</a>
+</div>
+<ul class="rm-review-list">
+  {% for v in page.items %}
+  <li class="rm-review">
+    {% if v.photo_src %}<a class="rm-review-photo" href="{{ v.photo_src }}" target="_blank" rel="noopener"><img src="{{ v.photo_src }}" alt="{{ v.user.nickname }}님의 후기 사진" loading="lazy" width="120" height="120"></a>{% endif %}
+    <div class="rm-review-body">
+      <div class="rm-review-top">{{ stars(v.rating) }}<strong>{{ v.user.nickname }}</strong><span class="rm-small rm-muted">{{ v.user.username }} · {{ v.created_at|kst('%Y.%m.%d %H:%M') }}</span></div>
+      <p class="rm-small mb-1"><a href="{{ url_for('recipes.detail', recipe_id=v.recipe_id) }}#reviews">{{ v.recipe.title }}</a></p>
+      {% if v.comment %}<p>{{ v.comment }}</p>{% endif %}
+      <form method="post" action="{{ url_for('admin.review_delete', review_id=v.id) }}" data-confirm="이 후기를 삭제할까요? 사진도 함께 지워져요." class="mt-2">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ request.full_path }}">
+        <button class="rm-btn rm-btn-danger rm-btn-sm">후기 삭제</button>
+      </form>
+    </div>
+  </li>
+  {% else %}<li class="rm-muted">후기가 없어요.</li>{% endfor %}
+</ul>
+{% include "admin/_pager.html" %}
+{% endblock %}

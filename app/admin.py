@@ -1,0 +1,210 @@
+"""관리자 화면 (ADMIN_USERNAMES 계정만): 모니터링 대시보드, 레시피·후기 정리, 사용자 이용 정지.
+관리자가 아니면 이런 화면이 있다는 것도 알리지 않도록 404 를 돌려준다."""
+import os
+from collections import Counter
+from datetime import datetime, time, timedelta
+
+from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, url_for
+from flask_login import current_user
+from sqlalchemy import func, or_
+
+from . import public_recipes, storage
+from .extensions import db
+from .models import AICall, GuestAICall, Like, Recipe, Review, User, utcnow
+from .stats import is_admin
+
+bp = Blueprint("admin", __name__, url_prefix="/admin")
+PER_PAGE = 50
+
+
+@bp.before_request
+def admin_only():
+    if not is_admin():
+        abort(404)
+
+
+def _kst_day_start(days_ago=0):
+    kst_today = (utcnow() + timedelta(hours=9)).date() - timedelta(days=days_ago)
+    return datetime.combine(kst_today, time()) - timedelta(hours=9), kst_today
+
+
+def _count(model, *where):
+    return db.session.scalar(db.select(func.count()).select_from(model).where(*where)) or 0
+
+
+def _back(default):
+    nxt = request.form.get("next") or ""
+    return redirect(nxt if nxt.startswith("/admin") else default)
+
+
+# ---------- 대시보드 ----------
+@bp.route("/")
+def dashboard():
+    today, _ = _kst_day_start()
+    today_counts = {
+        "signups": _count(User, User.created_at >= today),
+        "recipes": _count(Recipe, Recipe.created_at >= today, Recipe.origin != "public"),
+        "reviews": _count(Review, Review.created_at >= today),
+        "ai_member": _count(AICall, AICall.at >= today),
+        "ai_guest": _count(GuestAICall, GuestAICall.at >= today),
+    }
+    # 최근 7일 AI 사용 (회원 / 비로그인 체험) — Gemini 무료 한도를 어디서 쓰는지
+    week_start, week_first = _kst_day_start(6)
+    member_days = Counter(((t + timedelta(hours=9)).date()) for t in db.session.scalars(
+        db.select(AICall.at).where(AICall.at >= week_start)))
+    guest_days = Counter(((t + timedelta(hours=9)).date()) for t in db.session.scalars(
+        db.select(GuestAICall.at).where(GuestAICall.at >= week_start)))
+    days = [week_first + timedelta(days=i) for i in range(7)][::-1]
+    ai_week = [{"day": d, "member": member_days.get(d, 0), "guest": guest_days.get(d, 0)} for d in days]
+    ai_peak = max((r["member"] + r["guest"] for r in ai_week), default=0)
+    # 오늘 AI 를 많이 쓴 회원 (남용 확인)
+    top_ai = db.session.execute(
+        db.select(User, func.count(AICall.id).label("n")).join(AICall, AICall.user_id == User.id)
+        .where(AICall.at >= today).group_by(User.id).order_by(func.count(AICall.id).desc()).limit(5)).all()
+    # 공공 레시피 상태
+    public = {
+        "total": public_recipes.public_count(),
+        "outdated": public_recipes.outdated_count(),
+        "with_photo": _count(Recipe, Recipe.origin == "public", Recipe.extra_info.contains('"image": "https')),
+        "updated": db.session.scalar(db.select(func.max(Recipe.updated_at)).where(Recipe.origin == "public")),
+    }
+    totals = {"users": _count(User), "blocked": _count(User, User.is_blocked.is_(True)),
+              "community": _count(Recipe, Recipe.origin != "public"),
+              "ai": _count(Recipe, Recipe.origin.in_(Recipe.AI_ORIGINS)),
+              "reviews": _count(Review), "photo_reviews": _count(Review, Review.has_photo.is_(True))}
+    cfg = current_app.config
+    settings = [  # 값은 보여 주지 않고 '설정됨/없음'만
+        ("Gemini API 키", bool(os.environ.get("GEMINI_API_KEY"))),
+        ("공공 레시피 인증키", bool(os.environ.get("FOODSAFETY_API_KEY"))),
+        ("후기 사진 저장소 (Supabase)", storage.enabled()),
+        ("사이트 주소 (SITE_URL)", bool(cfg.get("SITE_URL"))),
+        ("구글 서치 콘솔 확인", bool(cfg.get("GOOGLE_SITE_VERIFICATION"))),
+        ("네이버 서치어드바이저 확인", bool(cfg.get("NAVER_SITE_VERIFICATION"))),
+    ]
+    recent_reviews = db.session.scalars(db.select(Review).order_by(Review.created_at.desc()).limit(5)).all()
+    recent_recipes = db.session.scalars(db.select(Recipe).where(Recipe.origin != "public")
+                                        .order_by(Recipe.created_at.desc()).limit(5)).all()
+    return render_template("admin/dashboard.html", tab="dashboard", today_counts=today_counts, ai_week=ai_week,
+                           ai_peak=ai_peak, top_ai=top_ai, public=public, totals=totals, settings=settings,
+                           recent_reviews=recent_reviews, recent_recipes=recent_recipes)
+
+
+# ---------- 레시피 ----------
+RECIPE_KINDS = {"community": "커뮤니티 전체", "ai": "AI 레시피", "user": "직접 작성", "private": "나만 보기"}
+
+
+@bp.route("/recipes")
+def recipes():
+    kind = request.args.get("kind", "community")
+    kind = kind if kind in RECIPE_KINDS else "community"
+    q = request.args.get("q", "").strip()[:40]
+    stmt = db.select(Recipe).where(Recipe.origin != "public")
+    if kind == "ai":
+        stmt = stmt.where(Recipe.origin.in_(Recipe.AI_ORIGINS))
+    elif kind == "user":
+        stmt = stmt.where(Recipe.origin == "user")
+    elif kind == "private":
+        stmt = stmt.where(Recipe.is_public.is_(False))
+    if q:
+        stmt = stmt.join(User, User.id == Recipe.author_id).where(or_(
+            Recipe.title.contains(q), User.nickname.contains(q), User.username.contains(q.lower())))
+    page = db.paginate(stmt.order_by(Recipe.created_at.desc(), Recipe.id.desc()), page=request.args.get("page", 1, type=int),
+                       per_page=PER_PAGE, error_out=False)
+    ids = [r.id for r in page.items]
+    likes = dict(db.session.execute(db.select(Like.recipe_id, func.count()).where(Like.recipe_id.in_(ids))
+                                    .group_by(Like.recipe_id)).all()) if ids else {}
+    reviews = dict(db.session.execute(db.select(Review.recipe_id, func.count()).where(Review.recipe_id.in_(ids))
+                                      .group_by(Review.recipe_id)).all()) if ids else {}
+    return render_template("admin/recipes.html", tab="recipes", page=page, kinds=RECIPE_KINDS, kind=kind, q=q,
+                           likes=likes, reviews=reviews)
+
+
+@bp.post("/recipes/<int:recipe_id>/visibility")
+def recipe_visibility(recipe_id):
+    r = db.session.get(Recipe, recipe_id) or abort(404)
+    r.is_public = not r.is_public
+    db.session.commit()
+    flash(f"‘{r.title}’ 을(를) {'공개' if r.is_public else '나만 보기(비공개)'}로 바꿨어요.", "success")
+    return _back(url_for("admin.recipes"))
+
+
+@bp.post("/recipes/<int:recipe_id>/delete")
+def recipe_delete(recipe_id):
+    r = db.session.get(Recipe, recipe_id) or abort(404)
+    if r.origin == "public":
+        abort(400)  # 공공 레시피는 다시 가져오면 생기므로 여기서 지우지 않는다
+    keys = list(db.session.scalars(db.select(Review.photo_key).where(Review.recipe_id == r.id, Review.photo_key.is_not(None))))
+    title = r.title
+    db.session.delete(r)
+    db.session.commit()
+    for key in keys:
+        storage.delete(key)
+    flash(f"‘{title}’ 레시피를 삭제했어요. (후기 {len(keys)}개의 사진도 함께 정리)", "info")
+    return _back(url_for("admin.recipes"))
+
+
+# ---------- 후기 ----------
+@bp.route("/reviews")
+def reviews():
+    photo_only = request.args.get("photo") == "1"
+    stmt = db.select(Review)
+    if photo_only:
+        stmt = stmt.where(Review.has_photo.is_(True))
+    page = db.paginate(stmt.order_by(Review.created_at.desc(), Review.id.desc()), page=request.args.get("page", 1, type=int),
+                       per_page=PER_PAGE, error_out=False)
+    return render_template("admin/reviews.html", tab="reviews", page=page, photo_only=photo_only)
+
+
+@bp.post("/reviews/<int:review_id>/delete")
+def review_delete(review_id):
+    v = db.session.get(Review, review_id) or abort(404)
+    key = v.photo_key
+    db.session.delete(v)
+    db.session.commit()
+    storage.delete(key)
+    flash("후기를 삭제했어요.", "info")
+    return _back(url_for("admin.reviews"))
+
+
+# ---------- 사용자 ----------
+def _protected(user):
+    """정지할 수 없는 계정: 관리자 본인·다른 관리자·공공 레시피 계정"""
+    admins = current_app.config.get("ADMIN_USERNAMES") or set()
+    return user.id == current_user.id or user.username in admins or user.username == public_recipes.PUBLIC_USERNAME
+
+
+@bp.route("/users")
+def users():
+    q = request.args.get("q", "").strip()[:40]
+    blocked = request.args.get("blocked") == "1"
+    stmt = db.select(User).where(User.username != public_recipes.PUBLIC_USERNAME)
+    if q:
+        stmt = stmt.where(or_(User.username.contains(q.lower()), User.nickname.contains(q)))
+    if blocked:
+        stmt = stmt.where(User.is_blocked.is_(True))
+    page = db.paginate(stmt.order_by(User.created_at.desc(), User.id.desc()), page=request.args.get("page", 1, type=int),
+                       per_page=PER_PAGE, error_out=False)
+    ids = [u.id for u in page.items]
+    today, _ = _kst_day_start()
+
+    def per_user(model, col, *where):
+        if not ids:
+            return {}
+        return dict(db.session.execute(db.select(col, func.count()).where(col.in_(ids), *where).group_by(col)).all())
+    counts = {"recipes": per_user(Recipe, Recipe.author_id), "reviews": per_user(Review, Review.user_id),
+              "ai": per_user(AICall, AICall.user_id), "ai_today": per_user(AICall, AICall.user_id, AICall.at >= today)}
+    return render_template("admin/users.html", tab="users", page=page, q=q, blocked=blocked, counts=counts,
+                           protected=_protected)
+
+
+@bp.post("/users/<int:user_id>/block")
+def user_block(user_id):
+    u = db.session.get(User, user_id) or abort(404)
+    if _protected(u):
+        flash("이 계정은 정지할 수 없어요.", "warning")
+        return _back(url_for("admin.users"))
+    u.is_blocked = not u.is_blocked
+    db.session.commit()
+    flash(f"{u.nickname}({u.username}) 계정을 {'이용 정지했어요. 바로 로그아웃되고 다시 로그인할 수 없어요' if u.is_blocked else '정지 해제했어요'}.",
+          "success")
+    return _back(url_for("admin.users"))

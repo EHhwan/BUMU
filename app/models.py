@@ -22,6 +22,7 @@ class User(UserMixin, db.Model):
     nickname = db.Column(db.String(12), unique=True, nullable=False)             # 레시피 작성자로 표시되는 이름
     password_hash = db.Column(db.String(255), nullable=False)
     created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+    is_blocked = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())  # 관리자가 이용 정지한 계정 (로그인 불가)
 
     recipes = db.relationship("Recipe", back_populates="author", cascade="all, delete-orphan",
                               order_by="Recipe.created_at.desc()")

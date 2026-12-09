@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}사용자 관리 · {{ SERVICE_NAME }}{% endblock %}
+{% block content %}
+{% include "admin/_tabs.html" %}
+<form class="rm-admin-filter" method="get">
+  <div class="rm-chips">
+    <a class="rm-chip" aria-pressed="{{ 'false' if blocked else 'true' }}" href="{{ url_for('admin.users', q=q or None) }}">모든 사용자</a>
+    <a class="rm-chip" aria-pressed="{{ 'true' if blocked else 'false' }}" href="{{ url_for('admin.users', blocked=1, q=q or None) }}">정지된 사용자</a>
+  </div>
+  {% if blocked %}<input type="hidden" name="blocked" value="1">{% endif %}
+  <input class="form-control" type="search" name="q" value="{{ q }}" placeholder="아이디·닉네임으로 찾기" aria-label="사용자 찾기">
+  <button class="rm-btn rm-btn-secondary">찾기</button>
+</form>
+<p class="rm-small rm-muted">정지하면 바로 로그아웃되고 다시 로그인할 수 없어요. 올린 레시피·후기는 그대로 남으니, 필요하면 ‘레시피’·‘후기’ 탭에서 따로 정리하세요.</p>
+<div class="rm-stat-scroll">
+<table class="rm-stat-table rm-admin-table">
+  <thead><tr><th>닉네임</th><th>아이디</th><th>가입</th><th>레시피</th><th>후기</th><th>AI 사용 (오늘)</th><th>상태</th><th>관리</th></tr></thead>
+  <tbody>
+  {% for u in page.items %}
+  <tr class="{{ 'rm-admin-blocked' if u.is_blocked }}">
+    <td>{{ u.nickname }}</td>
+    <td>{{ u.username }}</td>
+    <td>{{ u.created_at|kst('%Y.%m.%d') }}</td>
+    <td><a href="{{ url_for('admin.recipes', q=u.username) }}">{{ counts.recipes.get(u.id, 0) }}</a></td>
+    <td>{{ counts.reviews.get(u.id, 0) }}</td>
+    <td>{{ counts.ai.get(u.id, 0) }} ({{ counts.ai_today.get(u.id, 0) }})</td>
+    <td>{{ '정지' if u.is_blocked else '정상' }}</td>
+    <td class="rm-admin-actions">
+      {% if protected(u) %}<span class="rm-small rm-muted">관리자·시스템 계정</span>
+      {% else %}
+      <form method="post" action="{{ url_for('admin.user_block', user_id=u.id) }}" {% if not u.is_blocked %}data-confirm="{{ u.nickname }}({{ u.username }}) 계정을 이용 정지할까요?"{% endif %}>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ request.full_path }}">
+        <button class="rm-btn {{ 'rm-btn-secondary' if u.is_blocked else 'rm-btn-danger' }} rm-btn-sm">{{ '정지 해제' if u.is_blocked else '이용 정지' }}</button>
+      </form>
+      {% endif %}
+    </td>
+  </tr>
+  {% else %}<tr><td colspan="8" class="rm-muted">사용자가 없어요.</td></tr>{% endfor %}
+  </tbody>
+</table>
+</div>
+{% include "admin/_pager.html" %}
+{% endblock %}

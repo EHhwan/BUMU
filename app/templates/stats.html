@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% block title %}방문 통계 · {{ SERVICE_NAME }}{% endblock %}
 {% block content %}
+{% set tab = 'stats' %}
+{% include "admin/_tabs.html" %}
 <div class="rm-page-heading">
-  <div class="rm-eyebrow">운영자만 볼 수 있어요</div>
-  <h1>방문 통계</h1>
   <p>한국 시간 기준, 오늘은 {{ today.strftime('%Y.%m.%d') }}이에요. 방문자는 같은 브라우저를 하루 한 번만 세고, 검색 로봇과 관리자 브라우저(관리자로 로그인한 적 있는 브라우저)는 세지 않아요.</p>
 </div>
 

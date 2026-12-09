@@ -49,6 +49,9 @@ def login():
     if form.validate_on_submit():
         user = db.session.scalar(db.select(User).filter_by(username=form.username.data))
         if user and user.check_password(form.password.data):
+            if user.is_blocked:
+                flash("이용이 정지된 계정이에요. 문의가 있으면 운영자에게 연락해 주세요.", "danger")
+                return render_template("auth/login.html", form=form), 403
             login_user(user, remember=form.remember.data)
             flash(f"{user.nickname}님, 반가워요!", "success")
             return redirect(_safe_next(request.args.get("next")) or url_for("main.index"))

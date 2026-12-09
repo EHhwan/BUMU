@@ -216,7 +216,7 @@ def new_draft(kind, payload, sources, goal):
 
 
 def source_info(recipe):
-    return {"id": recipe.id, "title": recipe.title, "author": recipe.author.nickname, "category": recipe.category,
+    return {"id": recipe.id, "title": recipe.title, "author": recipe.author_label, "category": recipe.category,
             "servings": recipe.servings, "cook_time_min": recipe.cook_time_min}
 
 

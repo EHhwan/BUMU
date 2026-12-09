@@ -2,7 +2,7 @@
 import json
 from datetime import datetime, timezone
 
-from flask import url_for
+from flask import current_app, has_app_context, url_for
 from flask_login import UserMixin
 from werkzeug.security import check_password_hash, generate_password_hash
 
@@ -31,6 +31,14 @@ class User(UserMixin, db.Model):
 
     def check_password(self, password):
         return check_password_hash(self.password_hash, password)
+
+
+# 관리자(ADMIN_USERNAMES)가 올린 AI 레시피는 개인 닉네임 대신 서비스 이름으로 보여 준다 (운영 콘텐츠)
+HOUSE_NAME = "레시피 믹스"
+
+
+def _is_admin_user(user):
+    return bool(user) and has_app_context() and user.username in (current_app.config.get("ADMIN_USERNAMES") or set())
 
 
 CATEGORIES = ["밥·덮밥·볶음밥", "면", "국·탕·찌개", "반찬", "구이·찜·볶음", "샐러드", "간식·디저트", "기타"]
@@ -85,6 +93,17 @@ class Recipe(db.Model):
             return json.loads(self.extra_info) if self.extra_info else {}
         except ValueError:
             return {}
+
+    @property
+    def author_label(self):
+        """화면에 보여 줄 작성자 이름. 관리자가 올린 AI 레시피는 닉네임 대신 '레시피 믹스'."""
+        if self.is_ai and _is_admin_user(self.author):
+            return HOUSE_NAME
+        return self.author.nickname
+
+    @property
+    def is_house(self):
+        return self.author_label == HOUSE_NAME and self.is_ai
 
     @property
     def public_image(self):
@@ -163,6 +182,11 @@ class RecipeSource(db.Model):
 
     recipe = db.relationship("Recipe", foreign_keys=[recipe_id], back_populates="sources")
     source_recipe = db.relationship("Recipe", foreign_keys=[source_recipe_id])
+
+    @property
+    def author_label(self):
+        """원본 작성자 이름: 원본이 남아 있으면 지금 기준(관리자 AI 레시피는 '레시피 믹스'), 없으면 저장해 둔 이름"""
+        return self.source_recipe.author_label if self.source_recipe else self.source_author
 
 
 class Bookmark(db.Model):

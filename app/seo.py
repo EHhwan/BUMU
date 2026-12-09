@@ -76,7 +76,8 @@ def recipe_seo(r, review, reviews):
         jsonld = {
             "@context": "https://schema.org", "@type": "Recipe", "name": r.title, "inLanguage": "ko",
             "description": _cut(r.description, 300) or description, "image": [image],
-            "author": {"@type": "Person", "name": r.author.nickname},
+            "author": ({"@type": "Organization", "name": r.author_label} if r.is_house
+                       else {"@type": "Person", "name": r.author_label}),
             "datePublished": r.created_at.date().isoformat(), "recipeCategory": r.category,
             "recipeYield": f"{r.servings}인분",
             "recipeIngredient": [f"{i.name} {format_amount(i.quantity, i.unit)}".strip() for i in r.ingredients],

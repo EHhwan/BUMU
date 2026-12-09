@@ -17,7 +17,7 @@
       <h1>{{ r.title }}</h1>
       {% if r.description %}<p>{{ r.description }}</p>{% endif %}
       <div class="rm-meta-line mt-3">
-        <span class="rm-meta-author">{{ r.author.nickname }}</span>{{ meta(r, like_count, liked) }}<span>{{ '공개' if r.is_public else '나만 보기' }}</span>
+        <span class="rm-meta-author">{{ r.author_label }}</span>{{ meta(r, like_count, liked) }}<span>{{ '공개' if r.is_public else '나만 보기' }}</span>
       </div>
       {% if r.origin == 'ai_mix' and r.sources|length >= 2 %}
       <p class="rm-mix-origin">
@@ -62,7 +62,7 @@
       <h3>원본 출처</h3>
       <ul>
         {% for s in r.sources %}
-          <li>{% if s.source_recipe and (s.source_recipe.is_public or s.source_recipe.author_id == current_user.id) %}<a href="{{ url_for('recipes.detail', recipe_id=s.source_recipe_id) }}">{{ s.source_title }}</a>{% else %}{{ s.source_title }}{% if not s.source_recipe %} <span class="rm-muted rm-small">(삭제된 레시피)</span>{% endif %}{% endif %} · {{ s.source_author }}</li>
+          <li>{% if s.source_recipe and (s.source_recipe.is_public or s.source_recipe.author_id == current_user.id) %}<a href="{{ url_for('recipes.detail', recipe_id=s.source_recipe_id) }}">{{ s.source_title }}</a>{% else %}{{ s.source_title }}{% if not s.source_recipe %} <span class="rm-muted rm-small">(삭제된 레시피)</span>{% endif %}{% endif %} · {{ s.author_label }}</li>
         {% endfor %}
       </ul>
       {% if info.goal %}<p class="rm-small rm-muted mt-2">요청: {{ info.goal }}</p>{% endif %}
@@ -197,7 +197,7 @@
 </dialog>
 
 <script type="application/json" id="recipe-data">{{ {
-  "title": r.title, "servings": r.servings, "cook_time_min": r.cook_time_min, "author": r.author.nickname,
+  "title": r.title, "servings": r.servings, "cook_time_min": r.cook_time_min, "author": r.author_label,
   "steps": r.steps|map(attribute='content')|list,
   "ingredients": r.ingredients|map(attribute='name')|list
 }|tojson }}</script>

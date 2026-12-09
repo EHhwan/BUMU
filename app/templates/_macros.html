@@ -57,7 +57,7 @@
   </div>
   <h3><a href="{{ url_for('recipes.detail', recipe_id=r.id) }}">{{ r.title }}</a></h3>
   {% if r.description %}<p class="rm-desc">{{ r.description }}</p>{% endif %}
-  <div class="rm-author">{{ r.author.nickname }}</div>
+  <div class="rm-author">{{ r.author_label }}</div>
   <div class="rm-meta">{{ made((reviews or {}).get(r.id)) }}{{ meta(r, likes.get(r.id, 0), r.id in liked) }}{{ bookmark_button(r, r.id in marked) }}</div>
 </article>
 {% endmacro %}

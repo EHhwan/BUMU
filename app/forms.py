@@ -11,6 +11,10 @@ def _strip(value):
     return value.strip() if isinstance(value, str) else value
 
 
+# 운영자로 오해할 수 있는 닉네임 (띄어쓰기·대소문자 무시). 관리자 계정의 닉네임은 DB 에서 직접 정한다.
+RESERVED_NICKNAMES = {"관리자", "운영자", "운영팀", "레시피믹스", "admin", "administrator", "식품의약품안전처"}
+
+
 def _strip_lower(value):
     return value.strip().lower() if isinstance(value, str) else value
 
@@ -39,6 +43,8 @@ class RegisterForm(FlaskForm):
             raise ValidationError("이미 사용 중인 아이디예요.")
 
     def validate_nickname(self, field):
+        if "".join(field.data.split()).lower() in RESERVED_NICKNAMES:
+            raise ValidationError("쓸 수 없는 닉네임이에요. 다른 닉네임을 골라 주세요.")
         if db.session.scalar(db.select(User.id).filter_by(nickname=field.data)):
             raise ValidationError("이미 사용 중인 닉네임이에요.")
 

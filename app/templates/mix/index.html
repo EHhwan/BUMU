@@ -7,7 +7,7 @@
   <div class="rm-small rm-muted">{{ label }}</div>
   {% if r %}
     <div class="rm-selected-name" id="{{ kind }}-name">{{ r.title }}</div>
-    <div class="rm-small rm-muted" id="{{ kind }}-meta">{{ r.author.nickname }} · {{ r.servings }}인분 · {{ cook_time(r.cook_time_min) }}</div>
+    <div class="rm-small rm-muted" id="{{ kind }}-meta">{{ r.author_label }} · {{ r.servings }}인분 · {{ cook_time(r.cook_time_min) }}</div>
     <div class="rm-card-action"><button type="button" class="rm-btn rm-btn-secondary rm-btn-wide" data-open-dialog="{{ kind }}-dialog" {{ 'disabled' if list|length < 2 }}>다른 레시피 선택</button></div>
   {% elif guest %}
     <p class="mt-2">고를 수 있는 공개 레시피가 부족해요.</p>
@@ -32,8 +32,8 @@
   <div class="rm-dialog-options">
     {% for r in list %}
     <button type="button" class="rm-dialog-option" data-pick="{{ kind }}" data-id="{{ r.id }}" data-title="{{ r.title }}"
-            data-meta="{{ r.author.nickname }} · {{ r.servings }}인분 · {{ cook_time(r.cook_time_min) }}" aria-current="{{ 'true' if current and current.id == r.id else 'false' }}">
-      <span><strong>{{ r.title }}</strong><br><small>{{ r.author.nickname }} · {{ r.servings }}인분 · {{ cook_time(r.cook_time_min) }}{{ ' · 나만 보기' if not r.is_public }}</small></span>
+            data-meta="{{ r.author_label }} · {{ r.servings }}인분 · {{ cook_time(r.cook_time_min) }}" aria-current="{{ 'true' if current and current.id == r.id else 'false' }}">
+      <span><strong>{{ r.title }}</strong><br><small>{{ r.author_label }} · {{ r.servings }}인분 · {{ cook_time(r.cook_time_min) }}{{ ' · 나만 보기' if not r.is_public }}</small></span>
       <span aria-hidden="true">선택 →</span>
     </button>
     {% endfor %}

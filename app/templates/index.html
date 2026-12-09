@@ -39,7 +39,7 @@
     <div class="rm-pair">
       {% for s in best.sources[:2] %}
       <div class="rm-note">
-        <div class="rm-small rm-muted">{{ s.source_author }}님의 레시피</div>
+        <div class="rm-small rm-muted">원본 레시피 · {{ s.author_label }}</div>
         <h3>{% if s.source_recipe and s.source_recipe.is_public %}<a href="{{ url_for('recipes.detail', recipe_id=s.source_recipe_id) }}">{{ s.source_title }}</a>{% else %}{{ s.source_title }}{% endif %}</h3>
         {% if s.source_recipe %}<div class="rm-small rm-muted mt-1">{{ s.source_recipe.ingredients[:3]|map(attribute='name')|join(' · ') }}</div>{% endif %}
       </div>

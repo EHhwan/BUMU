@@ -7,7 +7,8 @@ from flask_login import current_user
 from sqlalchemy import func
 
 from .extensions import db
-from .models import AICall, AIDraft, Bookmark, Ingredient, Like, Recipe, RecipeSource, Review, Step, utcnow
+from .models import AICall, AIDraft, Bookmark, Ingredient, Like, Recipe, RecipeSource, Review, Step, User, utcnow
+from .recipe_util import guess_category
 
 AI_LIMIT = 6         # 한 사람이
 AI_WINDOW_SEC = 60   # 1분에 이 횟수까지만 AI 를 부를 수 있다 (무료 사용량 보호)
@@ -69,14 +70,16 @@ def review_stats(recipe_ids):
     rows = db.session.execute(
         db.select(Review.recipe_id, func.count(), func.avg(Review.rating))
         .where(Review.recipe_id.in_(recipe_ids)).group_by(Review.recipe_id)).all()
-    stats = {rid: {"count": n, "avg": round(float(avg), 1), "photo_url": None} for rid, n, avg in rows}
+    stats = {rid: {"count": n, "avg": round(float(avg), 1), "photo_url": None, "photo_by": None}
+             for rid, n, avg in rows}
     photos = db.session.execute(
-        db.select(Review.recipe_id, Review.id, Review.photo_url)
+        db.select(Review.recipe_id, Review.id, Review.photo_url, User.nickname).join(User, User.id == Review.user_id)
         .where(Review.recipe_id.in_(list(stats)), Review.has_photo.is_(True))
         .order_by(Review.updated_at.desc(), Review.id.desc())).all()
-    for rid, review_id, url in photos:
+    for rid, review_id, url, nickname in photos:
         if stats[rid]["photo_url"] is None:
             stats[rid]["photo_url"] = url or url_for("recipes.review_photo", review_id=review_id)
+            stats[rid]["photo_by"] = nickname
     return stats
 
 
@@ -152,6 +155,13 @@ def apply_recipe_data(recipe, data):
     return recipe
 
 
+def ai_category(draft):
+    """AI 결과의 카테고리: 믹스는 결과 요리 이름으로 정하고(예: '…감자 수프' → 국·탕·찌개), 못 정하면 첫 원본의 카테고리.
+    보유 재료 맞춤은 원본과 같은 요리라 원본 카테고리 그대로."""
+    first = (draft.source_list[0].get("category") if draft.source_list else None) or "기타"
+    return guess_category(draft.data.get("title", ""), first) if draft.kind == "ai_mix" else first
+
+
 def save_draft_as_recipe(draft, data=None):
     """AI 결과를 내 레시피로 저장. 처음에는 '나만 보기'로 저장하고, 원본 출처를 함께 기록한다.
     data 를 주면(사용자가 수정한 내용) 그 내용으로, 없으면 AI 결과 그대로 저장한다."""
@@ -159,7 +169,7 @@ def save_draft_as_recipe(draft, data=None):
     if data is None:
         data = {"title": ai["title"], "description": ai.get("summary", ""), "servings": ai["servings"],
                 "cook_time_min": ai["cook_time_min"], "ingredients": ai["ingredients"], "steps": ai["steps"],
-                "category": draft.source_list[0].get("category") if draft.source_list else "기타", "is_public": False}
+                "category": ai_category(draft), "is_public": False}
     recipe = Recipe(author_id=draft.user_id, origin=draft.kind, is_public=False)
     apply_recipe_data(recipe, data)
     note = {k: ai.get(k) for k in ("summary", "changes", "notes", "reason", "substitutions", "still_needed") if ai.get(k)}
@@ -230,10 +240,33 @@ def default_image(category):
     return url_for("static", filename=f"defaults/{CATEGORY_IMAGES.get(category, 'etc')}.jpg")
 
 
+PHOTO_LABELS = {"public": "식품의약품안전처", "review": "만들어 본 사람 사진", "sources": "원본 레시피 사진",
+                "default": "기본 이미지"}
+
+
 def recipe_image(r, review=None):
-    """카드·상세·공유 미리보기에 쓸 대표 사진.
-    공공 레시피의 완성 사진 → '만들어 봤어요' 후기 사진(가장 최근) → 카테고리 기본 그림 순서.
-    돌려주는 값: {src, fallback(사진이 안 열릴 때 바꿀 기본 그림), is_default}"""
+    """카드·상세·공유 미리보기에 쓸 대표 사진과 그 출처.
+
+    순서: 공공 레시피 완성 사진(식약처) → '만들어 봤어요' 후기 사진(가장 최근, 사용자가 올림)
+          → AI 믹스면 원본 두 레시피 사진 반반 → 카테고리 기본 그림.
+    돌려주는 값: {src, fallback(안 열릴 때 바꿀 기본 그림), is_default, kind, label, by(후기 사진 올린 사람), split}
+    split 은 원본 두 레시피 사진일 때만 [{src, fallback, title}, {…}]."""
     fallback = default_image(r.category)
-    src = r.public_image or ((review or {}).get("photo_url") if review else None)
-    return {"src": src or fallback, "fallback": fallback, "is_default": not src}
+    out = {"src": fallback, "fallback": fallback, "is_default": True, "kind": "default", "by": None, "split": None}
+    if r.public_image:
+        out.update(src=r.public_image, is_default=False, kind="public")
+    elif review and review.get("photo_url"):
+        out.update(src=review["photo_url"], is_default=False, kind="review", by=review.get("photo_by"))
+    elif r.origin == "ai_mix" and len(r.sources) >= 2:
+        halves = []
+        for s in r.sources[:2]:
+            src = s.source_recipe if s.source_recipe and s.source_recipe.is_public else None
+            halves.append({"src": (src.public_image if src else "") or "", "title": s.source_title,
+                           "fallback": default_image(src.category if src else r.category)})
+        if any(h["src"] for h in halves):  # 원본 중 하나라도 실제 사진이 있을 때만 (둘 다 없으면 기본 그림 하나)
+            for h in halves:
+                h["is_default"] = not h["src"]
+                h["src"] = h["src"] or h["fallback"]
+            out.update(kind="sources", split=halves)
+    out["label"] = PHOTO_LABELS[out["kind"]]
+    return out

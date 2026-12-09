@@ -11,6 +11,7 @@ from sqlalchemy import func, or_
 from . import public_recipes, storage
 from .extensions import db
 from .models import AICall, GuestAICall, Like, Recipe, Review, User, utcnow
+from .recipe_util import guess_category
 from .stats import is_admin
 
 bp = Blueprint("admin", __name__, url_prefix="/admin")
@@ -141,6 +142,28 @@ def recipe_delete(recipe_id):
         storage.delete(key)
     flash(f"‘{title}’ 레시피를 삭제했어요. (후기 {len(keys)}개의 사진도 함께 정리)", "info")
     return _back(url_for("admin.recipes"))
+
+
+@bp.post("/recipes/recategorize")
+def recipes_recategorize():
+    """예전 AI 믹스는 첫 원본의 카테고리를 그대로 받아서 틀린 경우가 있다 (예: 감자 수프가 '반찬').
+    결과 요리 이름으로 다시 정한다. 사용자가 카테고리를 직접 바꾼 레시피(첫 원본과 다른 카테고리)는 건드리지 않는다."""
+    changed = []
+    for r in db.session.scalars(db.select(Recipe).where(Recipe.origin == "ai_mix")):
+        first = r.sources[0].source_recipe if r.sources else None
+        if first is None or r.category != first.category:
+            continue
+        new = guess_category(r.title, r.category)
+        if new != r.category:
+            changed.append(f"{r.title}: {r.category} → {new}")
+            r.category = new
+    db.session.commit()
+    if changed:
+        flash(f"AI 믹스 {len(changed)}개의 카테고리를 다시 정했어요. " + " / ".join(changed[:5]) + (" …" if len(changed) > 5 else ""),
+              "success")
+    else:
+        flash("다시 정할 AI 믹스가 없어요.", "info")
+    return redirect(url_for("admin.recipes", kind="ai"))
 
 
 # ---------- 후기 ----------

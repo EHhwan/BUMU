@@ -9,6 +9,11 @@
   <button class="rm-btn rm-btn-secondary">찾기</button>
 </form>
 <p class="rm-small rm-muted">공공 레시피는 여기서 지우지 않아요 (다시 가져오면 생겨요). 지우기 전에 ‘비공개’로 숨겨 두는 방법도 있어요.</p>
+<form method="post" action="{{ url_for('admin.recipes_recategorize') }}" class="rm-admin-tool" data-confirm="AI 믹스의 카테고리를 결과 요리 이름으로 다시 정할까요? 직접 바꾼 카테고리는 그대로 둬요.">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <span class="rm-small">예전에 만든 AI 믹스 중 첫 원본의 카테고리를 그대로 받은 것(예: 감자 수프가 ‘반찬’)을 요리 이름으로 다시 분류해요.</span>
+  <button class="rm-btn rm-btn-secondary rm-btn-sm">AI 믹스 카테고리 다시 정하기</button>
+</form>
 <div class="rm-stat-scroll">
 <table class="rm-stat-table rm-admin-table">
   <thead><tr><th>레시피</th><th>작성자</th><th>종류</th><th>공개</th><th>좋아요</th><th>후기</th><th>등록</th><th>관리</th></tr></thead>

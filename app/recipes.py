@@ -13,7 +13,7 @@ from .photos import PhotoError, prepare_photo
 from .recipe_util import parse_recipe_form
 from .seo import recipe_seo
 from .stats import is_admin
-from .services import apply_recipe_data, card_context, own_recipe_or_403, save_draft_as_recipe, toggle, visible_recipe_or_404
+from .services import ai_category, apply_recipe_data, card_context, own_recipe_or_403, save_draft_as_recipe, toggle, visible_recipe_or_404
 
 bp = Blueprint("recipes", __name__, url_prefix="/recipes")
 
@@ -66,7 +66,7 @@ def new():
     if draft:
         ai = draft.data
         values = _form_from_recipe({**ai, "description": ai.get("summary", ""), "is_public": False,
-                                    "category": (draft.source_list or [{}])[0].get("category", "기타")})
+                                    "category": ai_category(draft)})
     else:
         values = {"servings": 2, "cook_time_min": 20, "category": CATEGORIES[0], "is_public": True,
                   "ingredients": [], "steps": []}

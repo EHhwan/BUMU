@@ -39,15 +39,21 @@
 {%- endmacro %}
 
 {# 레시피 카드 #}
-{# 레시피 사진: 늦게 불러오기(lazy). 사진이 안 열리면 data-fallback(카테고리 기본 그림)으로 바꾼다 (app.js) #}
+{# 레시피 사진: 늦게 불러오기(lazy). 사진이 안 열리면 data-fallback(카테고리 기본 그림)으로 바꾼다 (app.js).
+   사진마다 출처 표시: 식품의약품안전처 / 만들어 본 사람 사진 / 원본 레시피 사진(AI 믹스, 반반) / 기본 이미지 #}
 {% macro recipe_photo(r, review=None, cls='rm-card-photo', w=400, h=300, eager=False) -%}
 {% set img = recipe_image(r, review) %}
+{% if img.split %}
+<span class="rm-split">{% for half in img.split %}<img class="{{ cls }}{{ ' is-default' if half.is_default }}" src="{{ half.src }}" {% if not half.is_default %}data-fallback="{{ half.fallback }}" {% endif %}alt="{{ '' if half.is_default else '원본 레시피 ' ~ half.title ~ ' 사진' }}" width="{{ w // 2 }}" height="{{ h }}" loading="{{ 'eager' if eager else 'lazy' }}" decoding="async">{% endfor %}<b class="rm-split-plus" aria-hidden="true">+</b></span>
+{% else %}
 <img class="{{ cls }}{{ ' is-default' if img.is_default }}" src="{{ img.src }}" {% if not img.is_default %}data-fallback="{{ img.fallback }}" {% endif %}alt="{{ '' if img.is_default else r.title ~ ' 완성 사진' }}" width="{{ w }}" height="{{ h }}" loading="{{ 'eager' if eager else 'lazy' }}" decoding="async">
+{% endif %}
+<span class="rm-photo-src rm-photo-src-{{ img.kind }}">{{ img.label }}</span>
 {%- endmacro %}
 
 {% macro recipe_card(r, likes, liked, marked, show_visibility=False, reviews=None) %}
 <article class="rm-card">
-  <div class="rm-card-media" aria-hidden="{{ 'true' if recipe_image(r, (reviews or {}).get(r.id)).is_default else 'false' }}">{{ recipe_photo(r, (reviews or {}).get(r.id)) }}</div>
+  <div class="rm-card-media">{{ recipe_photo(r, (reviews or {}).get(r.id)) }}</div>
   <div class="rm-kind">
     <span>{{ r.category }}</span>
     <span class="d-flex gap-1">
@@ -85,8 +91,7 @@
 {% set pair = r.sources|map(attribute='source_title')|list %}
 <article class="rm-rank-card rm-mix-card">
   <a href="{{ url_for('recipes.detail', recipe_id=r.id) }}" class="rm-rank-photo" tabindex="-1" aria-hidden="true">
-    {% if review and review.photo_url %}<img src="{{ review.photo_url }}" alt="" loading="lazy">
-    {% else %}<span class="rm-rank-empty rm-mix-empty"><span>{{ pair[0] if pair else '' }}</span><b>＋</b><span>{{ pair[1] if pair|length > 1 else '' }}</span></span>{% endif %}
+    {{ recipe_photo(r, review, cls='rm-rank-img') }}
     <span class="rm-badge rm-badge-ai rm-mix-badge">AI 조합</span>
   </a>
   <div class="rm-rank-body">

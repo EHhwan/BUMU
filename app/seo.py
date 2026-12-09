@@ -68,7 +68,8 @@ def recipe_seo(r, review, reviews):
     description = _cut(" ".join(p for p in parts if p), DESC_MAX) or DEFAULT_DESCRIPTION
 
     # 대표 사진: 공공 레시피 완성 사진 → 후기 사진 → 카테고리 기본 그림 (카드·상세와 같은 사진)
-    src = recipe_image(r, review)["src"]
+    img = recipe_image(r, review)
+    src = img["src"] if img["kind"] in ("public", "review") else img["fallback"]  # 원본 반반 사진은 공유용으로 쓰지 않음
     image = src if src.startswith("http") else site_url() + src
 
     jsonld = None

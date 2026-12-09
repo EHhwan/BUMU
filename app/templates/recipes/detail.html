@@ -11,7 +11,15 @@
 <div class="rm-crumb"><a href="{{ url_for('main.index') }}">레시피 둘러보기</a> / 레시피 상세</div>
 <div class="rm-detail-layout">
   <article class="rm-detail-content">
-    <figure class="rm-detail-photo">{{ recipe_photo(r, review, cls='rm-detail-img', w=1200, h=800, eager=True) }}{% if r.is_public_data and r.public_image %}<figcaption>사진: 식품의약품안전처</figcaption>{% endif %}</figure>
+    {% set img = recipe_image(r, review) %}
+    <figure class="rm-detail-photo">{{ recipe_photo(r, review, cls='rm-detail-img', w=1200, h=800, eager=True) }}</figure>
+    <p class="rm-photo-note">
+      {% if img.kind == 'public' %}사진: 식품의약품안전처 (원본 레시피에 함께 실린 사진이에요)
+      {% elif img.kind == 'review' %}사진: {{ img.by }}님이 ‘만들어 봤어요’ 후기로 올린 사진이에요
+      {% elif img.kind == 'sources' %}아직 이 레시피로 만든 완성 사진이 없어서, 원본 두 레시피의 사진을 보여 줘요. 만들어 보셨다면 <a href="#reviews">후기로 사진을 올려 주세요</a>.
+      {% else %}아직 사진이 없어서 기본 이미지를 보여 줘요.{% if not r.is_public_data %} 만들어 보셨다면 <a href="#reviews">후기로 사진을 올려 주세요</a>.{% endif %}
+      {% endif %}
+    </p>
     <div class="rm-detail-head">
       <span class="rm-badge {{ 'rm-badge-ai' if r.is_ai else 'rm-badge-public' if r.is_public_data else 'rm-badge-neutral' }}">{{ r.origin_label }} · {{ r.category }}</span>
       <h1>{{ r.title }}</h1>

@@ -702,3 +702,19 @@ mark.rm-ink { background: linear-gradient(transparent 30%, var(--rm-mint-tint) 3
 .rm-admin-blocked td { color: var(--rm-caption); background: #fbefee; }
 .rm-admin-pager { display: flex; gap: 12px; align-items: center; justify-content: center; margin: 16px 0; }
 @media (max-width: 1023px) { .rm-admin-kpis { grid-template-columns: 1fr 1fr; } .rm-admin-two { grid-template-columns: 1fr; } }
+
+/* ---------- 사진 출처 표시 · 원본 사진 반반 ---------- */
+.rm-card-media { position: relative; }
+.rm-photo-src { position: absolute; left: 8px; bottom: 8px; z-index: 1; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; line-height: 1.6;
+  background: rgba(20, 19, 16, .62); color: #fff; pointer-events: none; }
+.rm-photo-src-default { background: rgba(255, 253, 247, .85); color: var(--rm-muted); }
+.rm-photo-src-review { background: rgba(31, 84, 70, .78); }
+.rm-photo-src-sources { background: rgba(71, 54, 127, .78); }
+.rm-split { position: absolute; inset: 0; display: flex; gap: 2px; background: var(--rm-surface); }
+.rm-split img { width: 50% !important; height: 100% !important; object-fit: cover; position: static !important; display: block; }
+.rm-split-plus { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 32px; height: 32px; border-radius: 50%;
+  display: grid; place-items: center; background: var(--rm-surface); color: var(--rm-lavender-text); font-size: 20px; box-shadow: var(--rm-shadow-md); }
+.rm-detail-photo .rm-photo-src { left: 12px; bottom: 12px; font-size: 12px; }
+.rm-photo-note { margin: -12px 0 20px; font-size: 13px; color: var(--rm-caption); }
+.rm-admin-tool { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 10px 14px; margin: 0 0 12px;
+  border: 1px dashed var(--rm-line); border-radius: var(--rm-r-md); background: var(--rm-soft); }

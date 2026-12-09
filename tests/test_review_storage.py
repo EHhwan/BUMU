@@ -1,7 +1,6 @@
-"""후기 사진: 5MB·형식 검사, 외부 저장소(Cloudinary) 업로드·교체·삭제, 기존 DB 사진 유지, 마이그레이션"""
+"""후기 사진: 5MB·형식 검사, 외부 저장소(Supabase Storage) 업로드·교체·삭제, 기존 DB 사진 유지, 마이그레이션"""
 import io
 import sqlite3
-from urllib.parse import parse_qs
 
 import pytest
 from PIL import Image
@@ -35,20 +34,21 @@ def recipe(make_user, make_recipe):
 
 @pytest.fixture
 def cloud(app, monkeypatch):
-    """Cloudinary 를 흉내 낸다: 올린 것·지운 것을 기록"""
-    app.config["CLOUDINARY_URL"] = "cloudinary://key123:secret456@democloud"
+    """Supabase Storage 를 흉내 낸다: 올린 것·지운 것을 기록"""
+    app.config.update(SUPABASE_URL="https://demo.supabase.co", SUPABASE_SERVICE_KEY="sb_secret_abc",
+                      SUPABASE_BUCKET="review-photos")
     calls = {"upload": [], "destroy": [], "fail": False}
 
-    def fake_post(url, fields):
+    def fake_request(method, url, headers, data=None):
         if calls["fail"]:
             raise storage.StorageError("timeout")
-        if url.endswith("/image/upload"):
-            calls["upload"].append(fields)
-            pid = f"{fields['folder']}/{fields['public_id']}"
-            return {"secure_url": f"https://res.cloudinary.com/democloud/image/upload/v1/{pid}.jpg", "public_id": pid}
-        calls["destroy"].append(fields["public_id"])
-        return {"result": "ok"}
-    monkeypatch.setattr(storage, "_post", fake_post)
+        path = url.split("/storage/v1/object/review-photos/")[1]
+        if method == "POST":
+            calls["upload"].append({"url": url, "headers": headers, "data": data, "path": path})
+        else:
+            calls["destroy"].append(path)
+        return {}
+    monkeypatch.setattr(storage, "_request", fake_request)
     return calls
 
 
@@ -76,16 +76,17 @@ def test_only_jpg_png_webp(app, client, recipe, fmt, ok):
 
 
 # ---------- 외부 저장소 ----------
-def test_upload_to_cloudinary_with_signature(app, client, recipe, cloud):
+def test_upload_to_supabase_storage(app, client, recipe, cloud):
     login(client, "cook02")
     post_review(client, recipe, 4, image())
     [sent] = cloud["upload"]
-    assert sent["api_key"] == "key123" and sent["folder"] == "recipe-mix/reviews"
-    assert sent["file"].startswith("data:image/jpeg;base64,") and "secret456" not in str(sent)
-    expected = storage._sign({k: sent[k] for k in ("folder", "public_id", "timestamp")}, "secret456")
-    assert sent["signature"] == expected
+    assert sent["url"].startswith("https://demo.supabase.co/storage/v1/object/review-photos/reviews/review-")
+    assert sent["headers"]["apikey"] == "sb_secret_abc" and "Authorization" not in sent["headers"]  # 새 키는 apikey 만
+    assert sent["headers"]["Content-Type"] == "image/jpeg" and sent["headers"]["x-upsert"] == "true"
+    assert Image.open(io.BytesIO(sent["data"])).format == "JPEG"
     v = only_review(app, recipe)
-    assert v.has_photo and v.photo_url.startswith("https://res.cloudinary.com/") and v.photo_key.startswith("recipe-mix/")
+    assert v.has_photo and v.photo_key == sent["path"]
+    assert v.photo_url == f"https://demo.supabase.co/storage/v1/object/public/review-photos/{sent['path']}"
     with app.app_context():
         assert db.session.get(ReviewPhoto, v.id) is None  # DB 에는 사진을 저장하지 않는다
     page = client.get(f"/recipes/{recipe}").get_data(as_text=True)
@@ -94,6 +95,13 @@ def test_upload_to_cloudinary_with_signature(app, client, recipe, cloud):
     # 예전 사진 주소로 와도 저장소 주소로 보낸다
     r = client.get(f"/recipes/reviews/{v.id}/photo.jpg")
     assert r.status_code == 302 and r.headers["Location"] == v.photo_url
+
+
+def test_legacy_service_role_key_also_sent_as_bearer(app, client, recipe, cloud):
+    app.config["SUPABASE_SERVICE_KEY"] = "eyJhbGciOi.legacy.jwt"
+    login(client, "cook02")
+    post_review(client, recipe, 4, image())
+    assert cloud["upload"][0]["headers"]["Authorization"] == "Bearer eyJhbGciOi.legacy.jwt"
 
 
 def test_replace_and_remove_photo_cleans_storage(app, client, recipe, cloud):
@@ -127,12 +135,13 @@ def test_upload_failure_keeps_nothing(app, client, recipe, cloud):
     assert only_review(app, recipe).rating == 4 and cloud["upload"] == []
 
 
-def test_storage_off_without_config(app, client, recipe):
-    app.config["CLOUDINARY_URL"] = ""
+def test_storage_off_without_config(app):
     with app.app_context():
+        app.config.update(SUPABASE_URL="", SUPABASE_SERVICE_KEY="")
         assert not storage.enabled()
-    app.config["CLOUDINARY_URL"] = "not-a-url"
-    with app.app_context():
+        app.config.update(SUPABASE_URL="https://demo.supabase.co", SUPABASE_SERVICE_KEY="")
+        assert not storage.enabled()
+        app.config.update(SUPABASE_URL="http://insecure.example", SUPABASE_SERVICE_KEY="k")
         assert not storage.enabled()
 
 
@@ -140,7 +149,7 @@ def test_old_db_photos_still_shown_when_storage_turned_on(app, client, recipe, m
     login(client, "cook02")
     post_review(client, recipe, 5, image())  # 저장소 설정 전: DB 에 저장
     v = only_review(app, recipe)
-    app.config["CLOUDINARY_URL"] = "cloudinary://k:s@c"  # 나중에 저장소를 켜도
+    app.config.update(SUPABASE_URL="https://demo.supabase.co", SUPABASE_SERVICE_KEY="k")  # 나중에 저장소를 켜도
     page = client.get(f"/recipes/{recipe}").get_data(as_text=True)
     assert f"/recipes/reviews/{v.id}/photo.jpg" in page
     assert client.get(f"/recipes/reviews/{v.id}/photo.jpg").mimetype == "image/jpeg"

@@ -87,6 +87,17 @@ class Recipe(db.Model):
             return {}
 
     @property
+    def public_image(self):
+        """공공 레시피의 완성 사진 주소 (없으면 빈 문자열)"""
+        return self.public_info.get("image") or ""
+
+    @property
+    def step_images(self):
+        """조리 순서별 사진 주소 목록 (공공 레시피만, 없는 단계는 빈 문자열)"""
+        imgs = self.public_info.get("step_images") or []
+        return [(imgs[i] if i < len(imgs) else "") for i in range(len(self.steps))]
+
+    @property
     def origin_label(self):
         return self.ORIGIN_LABEL.get(self.origin, "직접 작성")
 
@@ -241,7 +252,7 @@ class Review(db.Model):
     rating = db.Column(db.Integer, nullable=False)              # 1~5
     comment = db.Column(db.String(300), nullable=False, default="")
     has_photo = db.Column(db.Boolean, nullable=False, default=False)
-    photo_url = db.Column(db.String(500))   # 외부 저장소(Cloudinary)에 올린 사진 주소
+    photo_url = db.Column(db.String(500))   # 외부 저장소(Supabase Storage)에 올린 사진 주소
     photo_key = db.Column(db.String(200))   # 저장소 안의 이름 (사진을 바꾸거나 지울 때 씀)
     created_at = db.Column(db.DateTime, nullable=False, default=utcnow, index=True)
     updated_at = db.Column(db.DateTime, nullable=False, default=utcnow, onupdate=utcnow)

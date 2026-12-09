@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import meta, made, stars, stepper, ingredient_table, bookmark_button, substitution_list with context %}
+{% from "_macros.html" import meta, made, stars, recipe_photo, stepper, ingredient_table, bookmark_button, substitution_list with context %}
 {% block title %}{{ seo.title }}{% endblock %}
 {% block description %}{{ seo.description }}{% endblock %}
 {% block og_type %}article{% endblock %}
@@ -11,6 +11,7 @@
 <div class="rm-crumb"><a href="{{ url_for('main.index') }}">레시피 둘러보기</a> / 레시피 상세</div>
 <div class="rm-detail-layout">
   <article class="rm-detail-content">
+    <figure class="rm-detail-photo">{{ recipe_photo(r, review, cls='rm-detail-img', w=1200, h=800, eager=True) }}{% if r.is_public_data and r.public_image %}<figcaption>사진: 식품의약품안전처</figcaption>{% endif %}</figure>
     <div class="rm-detail-head">
       <span class="rm-badge {{ 'rm-badge-ai' if r.is_ai else 'rm-badge-public' if r.is_public_data else 'rm-badge-neutral' }}">{{ r.origin_label }} · {{ r.category }}</span>
       <h1>{{ r.title }}</h1>
@@ -53,7 +54,8 @@
     {{ ingredient_table(r.ingredients, check=True, id='detail-ingredients') }}
 
     <h2>조리 순서</h2>
-    <ol class="rm-steps">{% for s in r.steps %}<li>{{ s.content }}</li>{% endfor %}</ol>
+    {% set step_imgs = r.step_images %}
+    <ol class="rm-steps">{% for s in r.steps %}<li>{% if step_imgs[loop.index0] %}<div class="rm-step-row"><span>{{ s.content }}</span><img class="rm-step-img" src="{{ step_imgs[loop.index0] }}" alt="{{ loop.index }}단계 사진" width="160" height="120" loading="lazy" decoding="async" data-hide-on-error></div>{% else %}{{ s.content }}{% endif %}</li>{% endfor %}</ol>
 
     {% if r.is_ai %}
     <div class="rm-sources">

@@ -24,8 +24,12 @@ services:
         sync: false               # Neon 의 연결 주소를 화면에서 직접 입력 (비밀번호가 들어 있어 GitHub 에 올리지 않음)
       - key: ADMIN_USERNAMES
         sync: false               # 방문 통계(/stats)를 볼 수 있는 내 아이디 (사이트에 가입한 아이디)
-      - key: CLOUDINARY_URL
-        sync: false               # 후기 사진 저장소 (Cloudinary 대시보드의 API environment variable, cloudinary://...)
+      - key: SUPABASE_URL
+        sync: false               # 후기 사진 저장소: Supabase 프로젝트 주소 (https://xxxx.supabase.co)
+      - key: SUPABASE_SERVICE_KEY
+        sync: false               # Supabase 서버 전용 비밀 키 (secret key). GitHub 에 올리지 않는다
+      - key: SUPABASE_BUCKET
+        value: review-photos      # 공개(Public) 버킷 이름
       - key: SITE_URL
         sync: false               # 사이트 주소 (예: https://내서비스.onrender.com). 검색·공유 미리보기용 전체 주소에 쓴다
       - key: GOOGLE_SITE_VERIFICATION

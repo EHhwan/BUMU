@@ -39,8 +39,15 @@
 {%- endmacro %}
 
 {# 레시피 카드 #}
+{# 레시피 사진: 늦게 불러오기(lazy). 사진이 안 열리면 data-fallback(카테고리 기본 그림)으로 바꾼다 (app.js) #}
+{% macro recipe_photo(r, review=None, cls='rm-card-photo', w=400, h=300, eager=False) -%}
+{% set img = recipe_image(r, review) %}
+<img class="{{ cls }}{{ ' is-default' if img.is_default }}" src="{{ img.src }}" {% if not img.is_default %}data-fallback="{{ img.fallback }}" {% endif %}alt="{{ '' if img.is_default else r.title ~ ' 완성 사진' }}" width="{{ w }}" height="{{ h }}" loading="{{ 'eager' if eager else 'lazy' }}" decoding="async">
+{%- endmacro %}
+
 {% macro recipe_card(r, likes, liked, marked, show_visibility=False, reviews=None) %}
 <article class="rm-card">
+  <div class="rm-card-media" aria-hidden="{{ 'true' if recipe_image(r, (reviews or {}).get(r.id)).is_default else 'false' }}">{{ recipe_photo(r, (reviews or {}).get(r.id)) }}</div>
   <div class="rm-kind">
     <span>{{ r.category }}</span>
     <span class="d-flex gap-1">
@@ -59,8 +66,7 @@
 {% macro rank_card(r, rank, review, like_count) %}
 <article class="rm-rank-card">
   <a href="{{ url_for('recipes.detail', recipe_id=r.id) }}" class="rm-rank-photo" tabindex="-1" aria-hidden="true">
-    {% if review and review.photo_url %}<img src="{{ review.photo_url }}" alt="" loading="lazy">
-    {% else %}<span class="rm-rank-empty">{{ icon('pan') }}</span>{% endif %}
+    {{ recipe_photo(r, review, cls='rm-rank-img', w=400, h=300) }}
     <span class="rm-rank-no">{{ rank }}</span>
   </a>
   <div class="rm-rank-body">

@@ -29,7 +29,7 @@ PUBLIC_USERNAME = "public_recipes"    # 공공 레시피 작성자 (로그인용
 PUBLIC_NICKNAME = "식품의약품안전처"
 SOURCE_NAME = "식품의약품안전처 조리식품의 레시피 DB (식품안전나라)"
 # 재료 나누는 방식을 고치면 1 올린다. 예전 방식으로 저장된 레시피는 서버를 켤 때 새 방식으로 다시 정리한다.
-PARSER_VERSION = 2
+PARSER_VERSION = 3  # 3: 완성 사진(ATT_FILE_NO_MAIN)·단계별 사진(MANUAL_IMG01~20) 저장
 
 
 class PublicAPIError(Exception):
@@ -233,12 +233,24 @@ def _num(value):
         return None
 
 
+def image_url(value):
+    """API 의 사진 주소 → https 주소. 사이트가 https 라서 http 사진은 브라우저가 막거나 바꾸므로 미리 https 로 바꿔 둔다.
+    주소가 아니면 빈 문자열. (https 로 열리지 않으면 화면에서 카테고리 기본 이미지로 바뀐다)"""
+    url = (value or "").strip()
+    if url.startswith("http://"):
+        url = "https://" + url[len("http://"):]
+    return url[:500] if url.startswith("https://") else ""
+
+
 def convert_row(row):
     """API 원본 한 건 → apply_recipe_data 에 넣을 dict. 재료나 조리 순서가 없으면 None."""
     title = re.sub(r"\s+", " ", row.get("RCP_NM") or "").strip()[:60]
     ingredients, servings = parse_parts(row.get("RCP_PARTS_DTLS"), title)
-    steps = [clean_step(row.get(f"MANUAL{i:02d}")) for i in range(1, 21)]
-    steps = [s for s in steps if s][:30]
+    # 조리 순서와 그 단계 사진을 같이 모은 뒤, 글이 비어 있는 단계는 사진과 함께 뺀다 (단계 번호와 사진이 어긋나지 않게)
+    pairs = [(clean_step(row.get(f"MANUAL{i:02d}")), image_url(row.get(f"MANUAL_IMG{i:02d}"))) for i in range(1, 21)]
+    pairs = [(s, img) for s, img in pairs if s][:30]
+    steps = [s for s, _ in pairs]
+    step_images = [img for _, img in pairs]
     if not title or not ingredients or not steps:
         return None
     nutrition = {"열량": (_num(row.get("INFO_ENG")), "kcal"), "탄수화물": (_num(row.get("INFO_CAR")), "g"),
@@ -254,7 +266,11 @@ def convert_row(row):
         "ingredients": ingredients[:40],
         "steps": steps,
         "is_public": True,
-        "info": {"source": SOURCE_NAME, "parser": PARSER_VERSION, "nutrition": {k: v for k, v in nutrition.items() if v[0] is not None}},
+        "info": {"source": SOURCE_NAME, "parser": PARSER_VERSION,
+                 "nutrition": {k: v for k, v in nutrition.items() if v[0] is not None},
+                 # 완성 사진: ATT_FILE_NO_MAIN(대표), 없으면 ATT_FILE_NO_MK
+                 "image": image_url(row.get("ATT_FILE_NO_MAIN")) or image_url(row.get("ATT_FILE_NO_MK")),
+                 "step_images": step_images if any(step_images) else []},
     }
 
 

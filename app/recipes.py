@@ -194,7 +194,7 @@ def review(recipe_id):
     old_key = v.photo_key
     if prepared:
         data, w, h = prepared
-        if storage.enabled():  # 배포: 외부 저장소(Cloudinary)에 올리고 주소만 저장
+        if storage.enabled():  # 배포: 외부 저장소(Supabase Storage)에 올리고 주소만 저장
             db.session.flush()
             try:
                 v.photo_url, v.photo_key = storage.upload(data, f"review-{v.id}-{secrets.token_hex(4)}")

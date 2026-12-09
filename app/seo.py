@@ -6,10 +6,10 @@ from sqlalchemy import func
 from .extensions import db
 from .models import Recipe
 from .recipe_util import format_amount
+from .services import recipe_image
 
 bp = Blueprint("seo", __name__)
 
-DEFAULT_IMAGE = "og-image.jpg"  # static/ 안의 기본 공유 이미지 (1200×630)
 
 
 def site_url():
@@ -67,11 +67,9 @@ def recipe_seo(r, review, reviews):
         parts.append(f"실제로 만들어 본 사람 {review['count']}명, 평균 {review['avg']}점.")
     description = _cut(" ".join(p for p in parts if p), DESC_MAX) or DEFAULT_DESCRIPTION
 
-    photo = review.get("photo_url") if review else None
-    if photo:
-        image = photo if photo.startswith("http") else site_url() + photo  # 외부 저장소 주소는 그대로
-    else:
-        image = abs_url("static", filename=DEFAULT_IMAGE)
+    # 대표 사진: 공공 레시피 완성 사진 → 후기 사진 → 카테고리 기본 그림 (카드·상세와 같은 사진)
+    src = recipe_image(r, review)["src"]
+    image = src if src.startswith("http") else site_url() + src
 
     jsonld = None
     if r.is_public:  # 비공개 레시피는 검색에 내보내지 않는다

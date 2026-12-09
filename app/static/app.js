@@ -522,3 +522,18 @@
     });
   }
 })();
+
+// ---------- 레시피 사진: 안 열리면 카테고리 기본 그림으로 (단계 사진은 숨김) ----------
+document.addEventListener('error', function (e) {
+  var img = e.target;
+  if (!img || img.tagName !== 'IMG') return;
+  if (img.dataset.fallback) {
+    var fb = img.dataset.fallback;
+    delete img.dataset.fallback;  // 한 번만 (기본 그림도 안 열리면 더 바꾸지 않음)
+    img.alt = '';
+    img.classList.add('is-default');
+    img.src = fb;
+  } else if (img.hasAttribute('data-hide-on-error')) {
+    img.hidden = true;
+  }
+}, true);

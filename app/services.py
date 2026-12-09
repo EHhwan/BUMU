@@ -218,3 +218,22 @@ def new_draft(kind, payload, sources, goal):
 def source_info(recipe):
     return {"id": recipe.id, "title": recipe.title, "author": recipe.author.nickname, "category": recipe.category,
             "servings": recipe.servings, "cook_time_min": recipe.cook_time_min}
+
+
+# ---------- 레시피 대표 사진 ----------
+# 사진이 없는 레시피는 카테고리별 기본 그림 (static/defaults/*.jpg, 800×600)
+CATEGORY_IMAGES = {"밥·덮밥·볶음밥": "rice", "면": "noodle", "국·탕·찌개": "soup", "반찬": "side",
+                   "구이·찜·볶음": "grill", "샐러드": "salad", "간식·디저트": "dessert", "기타": "etc"}
+
+
+def default_image(category):
+    return url_for("static", filename=f"defaults/{CATEGORY_IMAGES.get(category, 'etc')}.jpg")
+
+
+def recipe_image(r, review=None):
+    """카드·상세·공유 미리보기에 쓸 대표 사진.
+    공공 레시피의 완성 사진 → '만들어 봤어요' 후기 사진(가장 최근) → 카테고리 기본 그림 순서.
+    돌려주는 값: {src, fallback(사진이 안 열릴 때 바꿀 기본 그림), is_default}"""
+    fallback = default_image(r.category)
+    src = r.public_image or ((review or {}).get("photo_url") if review else None)
+    return {"src": src or fallback, "fallback": fallback, "is_default": not src}

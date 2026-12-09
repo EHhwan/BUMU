@@ -316,7 +316,10 @@ def test_site_url_from_env_is_used_everywhere(app, client, make_user, make_recip
     html = client.get(f"/recipes/{rid}?utm=kakao").get_data(as_text=True)
     assert f'<link rel="canonical" href="https://example-recipe.site/recipes/{rid}">' in html  # 꼬리표(?utm)는 뺀다
     assert f'<meta property="og:url" content="https://example-recipe.site/recipes/{rid}">' in html
-    assert '<meta property="og:image" content="https://example-recipe.site/static/og-image.jpg">' in html
+    # 사진 없는 레시피(김치볶음밥 = 밥·덮밥·볶음밥)는 카테고리 기본 그림
+    assert '<meta property="og:image" content="https://example-recipe.site/static/defaults/rice.jpg">' in html
+    home = client.get("/").get_data(as_text=True)
+    assert '<meta property="og:image" content="https://example-recipe.site/static/og-image.jpg">' in home
     assert "localhost" not in html.split("</head>")[0]
     public = client.get("/?source=public&page=3&sort=made").get_data(as_text=True)
     assert '<link rel="canonical" href="https://example-recipe.site/?source=public">' in public
@@ -336,7 +339,7 @@ def test_recipe_without_photo_uses_default_image_and_own_text(client, make_user,
     head = client.get(f"/recipes/{rid}").get_data(as_text=True).split("</head>")[0]
     assert '<meta property="og:title" content="들기름 비빔국수 레시피 · 만드는 법 · 레시피 믹스">' in head
     assert re.search(r'<meta property="og:description" content="설명 재료: 밥, 김치, 대파">', head)
-    assert '/static/og-image.jpg"' in head
+    assert '<meta property="og:image" content="http://localhost/static/defaults/rice.jpg">' in head
 
 
 def test_default_share_image_is_1200x630(client):

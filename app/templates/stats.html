@@ -7,6 +7,11 @@
   <p>한국 시간 기준, 오늘은 {{ today.strftime('%Y.%m.%d') }}이에요. 방문자는 같은 브라우저를 하루 한 번만 세고, 검색 로봇과 관리자 브라우저(관리자로 로그인한 적 있는 브라우저)는 세지 않아요.</p>
 </div>
 
+{% include "stats_chart.html" %}
+
+{% if detail %}
+{% include "stats_day.html" %}
+{% else %}
 <div class="rm-stat-grid">
   {% for label, p in periods %}
   <section class="rm-stat-card">
@@ -94,7 +99,7 @@
 <p class="text-secondary">아직 기록이 없어요. 믹스를 만들면 여기에 쌓여요.</p>
 {% endif %}
 
-<h2 class="h5 mt-4">최근 30일</h2>
+<h2 class="h5 mt-4">최근 30일 <span class="rm-small rm-muted">날짜를 누르면 그날만 볼 수 있어요</span></h2>
 {% if rows %}
 <div class="rm-stat-scroll">
   <table class="rm-stat-table">
@@ -102,7 +107,7 @@
     <tbody>
       {% for r in rows %}
       <tr>
-        <td>{{ r.day.strftime('%m.%d') }} ({{ '월화수목금토일'[r.day.weekday()] }})</td>
+        <td><a href="{{ url_for('stats.dashboard', day=r.day.isoformat()) }}">{{ r.day.strftime('%m.%d') }} ({{ '월화수목금토일'[r.day.weekday()] }})</a></td>
         <td><span class="rm-stat-bar" style="width: {{ (r.visitors / (peak or 1) * 80) | round | int }}px" aria-hidden="true"></span>{{ r.visitors }}</td>
         <td>{{ r.new_visitors }}</td>
         <td>{{ r.views }}</td>
@@ -115,5 +120,6 @@
 </div>
 {% else %}
 <p class="text-secondary">아직 기록이 없어요.</p>
+{% endif %}
 {% endif %}
 {% endblock %}

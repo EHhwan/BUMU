@@ -1,0 +1,41 @@
+{# 날짜별 추이 막대그래프. 막대를 누르면 그날만 보기 (?day=) #}
+{% set wd = '월화수목금토일' %}
+<section class="rm-chart-card" aria-labelledby="chart-title">
+  <div class="rm-chart-head">
+    <div>
+      <h2 id="chart-title" class="h5 mb-1">일별 {{ chart.label }} <span class="rm-small rm-muted">최근 {{ chart.days }}일 · 합계 {{ '{:,}'.format(chart.total) }}{{ chart.unit }}</span></h2>
+      <p class="rm-small rm-muted mb-0">막대를 누르면 그날만 자세히 볼 수 있어요.</p>
+    </div>
+    <div class="rm-chart-filters">
+      <div class="rm-chips" role="group" aria-label="볼 숫자">
+        {% for key, (label, unit) in metrics.items() %}
+        <a class="rm-chip" aria-pressed="{{ 'true' if chart.metric == key else 'false' }}" href="{{ url_for('stats.dashboard', metric=key, days=chart.days, day=day.isoformat() if day else None) }}">{{ label }}</a>
+        {% endfor %}
+      </div>
+      <div class="rm-chips" role="group" aria-label="기간">
+        {% for n in ranges %}
+        <a class="rm-chip" aria-pressed="{{ 'true' if chart.days == n else 'false' }}" href="{{ url_for('stats.dashboard', metric=chart.metric, days=n, day=day.isoformat() if day else None) }}">{{ n }}일</a>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+  <div class="rm-chart" style="--n: {{ chart.bars|length }}">
+    <div class="rm-chart-y" aria-hidden="true">
+      <span style="bottom: 100%">{{ '{:,}'.format(chart.top) }}</span>
+      <span style="bottom: 50%">{{ '{:,}'.format(chart.half|round(1)) if chart.half % 1 else '{:,}'.format(chart.half|int) }}</span>
+      <span style="bottom: 0">0</span>
+    </div>
+    <ol class="rm-chart-bars">
+      {% for b in chart.bars %}
+      <li>
+        <a class="rm-chart-col{{ ' is-selected' if b.selected }}" href="{{ url_for('stats.dashboard', metric=chart.metric, days=chart.days, day=b.day.isoformat()) }}"
+           aria-label="{{ b.day.month }}월 {{ b.day.day }}일 ({{ wd[b.day.weekday()] }}) {{ chart.label }} {{ b.value }}{{ chart.unit }}{{ ', 선택됨' if b.selected }}">
+          <span class="rm-chart-bar" style="height: {{ b.pct }}%">{% if b.selected %}<b class="rm-chart-val">{{ b.value }}</b>{% endif %}</span>
+          <span class="rm-chart-tip" aria-hidden="true">{{ b.day.strftime('%m.%d') }} ({{ wd[b.day.weekday()] }}) · {{ b.value }}{{ chart.unit }}</span>
+        </a>
+        <span class="rm-chart-x" aria-hidden="true">{% if b.label or b.selected %}<span>{{ b.day.strftime('%m.%d') }}</span>{% endif %}</span>
+      </li>
+      {% endfor %}
+    </ol>
+  </div>
+</section>

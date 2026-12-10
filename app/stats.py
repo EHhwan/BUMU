@@ -276,11 +276,115 @@ def _period(start):
     }
 
 
+# ---------- 날짜별 추이 그래프 · 그날만 보기 ----------
+METRICS = {"visitors": ("방문자", "명"), "new_visitors": ("처음 온 사람", "명"), "views": ("페이지 열람", "번"),
+           "mixes": ("AI 믹스", "번"), "signups": ("회원가입", "명")}
+RANGES = (7, 30, 90)
+
+
+def _kst_day(dt):
+    return (dt + timedelta(hours=9)).date()
+
+
+def _daily_values(metric, start, end):
+    """start~end(한국 날짜) 하루하루의 값. 기록이 없는 날은 0"""
+    from .models import MixLog
+    values = {}
+    if metric in ("visitors", "new_visitors", "views"):
+        col = getattr(DailyStat, metric)
+        values = dict(db.session.execute(db.select(DailyStat.day, col).where(DailyStat.day >= start, DailyStat.day <= end)).all())
+    else:
+        model, col = (MixLog, MixLog.created_at) if metric == "mixes" else (User, User.created_at)
+        for at in db.session.scalars(db.select(col).where(col >= _since_utc(start), col < _since_utc(end + timedelta(days=1)))):
+            d = _kst_day(at)
+            values[d] = values.get(d, 0) + 1
+    return [(start + timedelta(days=i), int(values.get(start + timedelta(days=i), 0) or 0)) for i in range((end - start).days + 1)]
+
+
+def _nice_max(v):
+    """그래프 위쪽 눈금: 값보다 크거나 같은 1·2·5 단위 (0이면 1)"""
+    if v <= 0:
+        return 1
+    k = 1
+    while True:
+        for m in (1, 2, 5):
+            if m * k >= v:
+                return m * k
+        k *= 10
+
+
+def _chart(metric, days, today, selected):
+    start = today - timedelta(days=days - 1)
+    points = _daily_values(metric, start, today)
+    top = _nice_max(max((v for _, v in points), default=0))
+    step = 1 if days <= 7 else (5 if days <= 30 else 15)
+    n = len(points)
+    bars = [{"day": d, "value": v, "pct": round(v * 100 / top, 1), "selected": d == selected,
+             "label": (n - 1 - i) % step == 0} for i, (d, v) in enumerate(points)]  # 오늘부터 거꾸로 step 마다 날짜 표시
+    label, unit = METRICS[metric]
+    return {"metric": metric, "days": days, "label": label, "unit": unit, "bars": bars, "top": top, "half": top / 2,
+            "total": sum(v for _, v in points)}
+
+
+def _day_detail(day):
+    """그날 하루만: 방문 숫자, 유입 경로, 이용 흐름, 가입·레시피·후기·AI, 그날 AI 믹스 기록, 그날 활동한 회원"""
+    from . import events
+    from .models import EventStat, MixLog
+    since, until = _since_utc(day), _since_utc(day + timedelta(days=1))
+    stat = db.session.get(DailyStat, day)
+    count = lambda model, col, *w: db.session.scalar(db.select(func.count()).select_from(model).where(col >= since, col < until, *w))  # noqa: E731
+    numbers = {"visitors": stat.visitors if stat else 0, "new_visitors": stat.new_visitors if stat else 0,
+               "views": stat.views if stat else 0, "app_opens": stat.app_opens if stat else 0, "installs": stat.installs if stat else 0,
+               "signups": count(User, User.created_at), "recipes": count(Recipe, Recipe.created_at, Recipe.origin != "public"),
+               "ai_calls": count(AICall, AICall.at), "reviews": count(Review, Review.created_at)}
+    sources = db.session.execute(db.select(SourceStat.source, SourceStat.visits).where(SourceStat.day == day)
+                                 .order_by(SourceStat.visits.desc(), SourceStat.source)).all()
+    ev = dict(db.session.execute(db.select(EventStat.name, EventStat.count).where(EventStat.day == day)).all())
+    flow = [{"label": label, "count": ev.get(name, 0)} for name, label in events.EVENTS.items() if ev.get(name)]
+    mixes = db.session.execute(db.select(MixLog, User.nickname).outerjoin(User, User.id == MixLog.user_id)
+                               .where(MixLog.created_at >= since, MixLog.created_at < until)
+                               .order_by(MixLog.created_at.desc()).limit(100)).all()
+    new_users = db.session.scalars(db.select(User).where(User.created_at >= since, User.created_at < until)
+                                   .order_by(User.created_at)).all()
+    # 그날 무언가를 한 회원: 레시피 등록·후기·AI 믹스 (방문만 한 회원은 누구인지 저장하지 않아서 알 수 없다)
+    active = {}
+    def add(uid, what):
+        if uid:
+            active.setdefault(uid, {"recipes": 0, "reviews": 0, "mixes": 0})[what] += 1
+    for uid in db.session.scalars(db.select(Recipe.author_id).where(Recipe.created_at >= since, Recipe.created_at < until, Recipe.origin != "public")):
+        add(uid, "recipes")
+    for uid in db.session.scalars(db.select(Review.user_id).where(Review.created_at >= since, Review.created_at < until)):
+        add(uid, "reviews")
+    for row, _ in mixes:
+        add(row.user_id, "mixes")
+    users = {u.id: u for u in db.session.scalars(db.select(User).where(User.id.in_(active)))} if active else {}
+    members = sorted(({"user": users[uid], **c} for uid, c in active.items() if uid in users),
+                     key=lambda m: -(m["recipes"] + m["reviews"] + m["mixes"]))
+    guest_mixes = sum(1 for row, _ in mixes if row.is_guest)
+    return {"day": day, "numbers": numbers, "sources": sources, "flow": flow, "mixes": mixes, "new_users": new_users,
+            "members": members, "guest_mixes": guest_mixes}
+
+
+def _parse_day(value, today):
+    try:
+        d = date.fromisoformat(value or "")
+    except ValueError:
+        return None
+    return d if date(2020, 1, 1) <= d <= today else None
+
+
 @bp.route("/stats")
 def dashboard():
     if not is_admin():
         abort(404)  # 운영자가 아니면 이런 화면이 있다는 것도 알리지 않는다
     today = today_kst()
+    metric = request.args.get("metric") if request.args.get("metric") in METRICS else "visitors"
+    days = request.args.get("days", type=int) if request.args.get("days", type=int) in RANGES else 30
+    day = _parse_day(request.args.get("day"), today)
+    chart = _chart(metric, days, today, day)
+    common = {"today": today, "chart": chart, "metrics": METRICS, "ranges": RANGES, "day": day, "timedelta_1": timedelta(days=1)}
+    if day:
+        return render_template("stats.html", detail=_day_detail(day), **common)
     periods = [("오늘", _period(today)), ("최근 7일", _period(today - timedelta(days=6))),
                ("최근 30일", _period(today - timedelta(days=29))), ("전체", _period(date(2000, 1, 1)))]
     rows = db.session.scalars(db.select(DailyStat).where(DailyStat.day >= today - timedelta(days=29))
@@ -293,9 +397,9 @@ def dashboard():
     }
     peak = max((r.visitors for r in rows), default=0)
     from . import events  # 순환 import 를 피해 여기서
-    return render_template("stats.html", periods=periods, rows=rows, totals=totals, peak=peak, today=today,
+    return render_template("stats.html", periods=periods, rows=rows, totals=totals, peak=peak, detail=None,
                            sources=_source_table(today), site=current_app.config.get("SITE_URL") or request.url_root.rstrip("/"),
-                           event_rows=events.event_table(today), mix=events.mix_summary())
+                           event_rows=events.event_table(today), mix=events.mix_summary(), **common)
 
 
 def _source_table(today):

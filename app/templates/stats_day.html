@@ -1,0 +1,76 @@
+{# 그날 하루만 보기 #}
+{% set wd = '월화수목금토일' %}
+{% set n = detail.numbers %}
+{% set prev_day = detail.day - timedelta_1 %}
+<div class="rm-day-head">
+  <div>
+    <div class="rm-eyebrow">그날만 보기</div>
+    <h2 class="h4 mb-0">{{ detail.day.year }}년 {{ detail.day.month }}월 {{ detail.day.day }}일 ({{ wd[detail.day.weekday()] }}){{ ' · 오늘' if detail.day == today }}</h2>
+  </div>
+  <div class="rm-day-nav">
+    <a class="rm-btn rm-btn-secondary rm-btn-sm" href="{{ url_for('stats.dashboard', metric=chart.metric, days=chart.days, day=prev_day.isoformat()) }}">← 전날</a>
+    {% if detail.day < today %}<a class="rm-btn rm-btn-secondary rm-btn-sm" href="{{ url_for('stats.dashboard', metric=chart.metric, days=chart.days, day=(detail.day + timedelta_1).isoformat()) }}">다음 날 →</a>{% endif %}
+    <a class="rm-btn rm-btn-sm" href="{{ url_for('stats.dashboard', metric=chart.metric, days=chart.days) }}">전체 보기</a>
+  </div>
+</div>
+
+<div class="rm-admin-kpis">
+  <div class="rm-stat-card"><h2>방문자</h2><div class="rm-stat-big">{{ n.visitors }}<small>명</small></div>
+    <p class="rm-small rm-muted mb-0">처음 {{ n.new_visitors }} · 다시 {{ n.visitors - n.new_visitors }} · 페이지 {{ n.views }}번</p></div>
+  <div class="rm-stat-card"><h2>회원가입</h2><div class="rm-stat-big">{{ n.signups }}<small>명</small></div>
+    <p class="rm-small rm-muted mb-0">홈 화면 추가 {{ n.installs }} · 아이콘으로 열기 {{ n.app_opens }}</p></div>
+  <div class="rm-stat-card"><h2>AI 믹스</h2><div class="rm-stat-big">{{ detail.mixes|length }}<small>번</small></div>
+    <p class="rm-small rm-muted mb-0">체험 {{ detail.guest_mixes }} · 회원 AI 사용 {{ n.ai_calls }}</p></div>
+  <div class="rm-stat-card"><h2>레시피 · 후기</h2><div class="rm-stat-big">{{ n.recipes }}<small>개 · {{ n.reviews }}개</small></div>
+    <p class="rm-small rm-muted mb-0">레시피 등록(AI 포함) · 만들어 봤어요</p></div>
+</div>
+
+<div class="rm-admin-two mt-4">
+  <section class="rm-panel">
+    <h3 class="h6">유입 경로</h3>
+    {% if detail.sources %}
+    <ul class="rm-admin-list">{% for s, v in detail.sources %}<li>{{ s }}<b>{{ v }}명</b></li>{% endfor %}</ul>
+    {% else %}<p class="rm-small rm-muted mb-0">기록이 없어요.</p>{% endif %}
+    <h3 class="h6 mt-4">이용 흐름</h3>
+    {% if detail.flow %}
+    <ul class="rm-admin-list">{% for f in detail.flow %}<li>{{ f.label }}<b>{{ f.count }}</b></li>{% endfor %}</ul>
+    {% else %}<p class="rm-small rm-muted mb-0">기록이 없어요.</p>{% endif %}
+  </section>
+  <section class="rm-panel">
+    <h3 class="h6">그날 활동한 회원</h3>
+    <p class="rm-small rm-muted">레시피·후기·AI 믹스를 한 회원이에요. 둘러보기만 한 방문자는 누구인지 저장하지 않아서 숫자로만 보여요.</p>
+    {% if detail.members %}
+    <ul class="rm-admin-list">
+      {% for m in detail.members %}
+      <li><a href="{{ url_for('admin.users', q=m.user.username) }}">{{ m.user.nickname }} <span class="rm-muted">({{ m.user.username }})</span></a>
+        <b>{{ ('레시피 ' ~ m.recipes ~ ' ') if m.recipes }}{{ ('후기 ' ~ m.reviews ~ ' ') if m.reviews }}{{ ('믹스 ' ~ m.mixes) if m.mixes }}</b></li>
+      {% endfor %}
+    </ul>
+    {% else %}<p class="rm-small rm-muted mb-0">없어요.</p>{% endif %}
+    <h3 class="h6 mt-4">새로 가입한 회원</h3>
+    {% if detail.new_users %}
+    <ul class="rm-admin-list">{% for u in detail.new_users %}<li><a href="{{ url_for('admin.users', q=u.username) }}">{{ u.nickname }} <span class="rm-muted">({{ u.username }})</span></a><b>{{ u.created_at|kst('%H:%M') }}</b></li>{% endfor %}</ul>
+    {% else %}<p class="rm-small rm-muted mb-0">없어요.</p>{% endif %}
+  </section>
+</div>
+
+<h3 class="h5 mt-4">그날 AI 믹스 <span class="rm-small rm-muted">{{ detail.mixes|length }}번</span></h3>
+{% if detail.mixes %}
+<div class="rm-stat-scroll">
+  <table class="rm-stat-table rm-day-mixes">
+    <thead><tr><th>시각</th><th>누가</th><th>조합</th><th>요청</th><th>예상 궁합</th><th>결과</th></tr></thead>
+    <tbody>
+      {% for m, nick in detail.mixes %}
+      <tr>
+        <td>{{ m.created_at|kst('%H:%M') }}</td>
+        <td>{{ nick if nick else ('체험' if m.is_guest else '탈퇴한 회원') }}</td>
+        <td class="rm-left">{{ m.title_a }} + {{ m.title_b }}{% if m.result_title %}<br><span class="rm-small rm-muted">→ {{ m.result_title }}</span>{% endif %}</td>
+        <td class="rm-left rm-small">{{ m.goal or '-' }}</td>
+        <td>{{ m.predicted ~ '%' if m.predicted is not none else '-' }}</td>
+        <td>{{ '저장' if m.saved_recipe_id }}{{ ' · 장보기' if m.shopped }}{{ ' · 👍' if m.vote == 1 }}{{ ' · 👎' if m.vote == -1 }}{{ ' · 재사용' if m.cached }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}<p class="text-secondary">없어요.</p>{% endif %}

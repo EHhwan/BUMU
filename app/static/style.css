@@ -1053,3 +1053,40 @@ body.rm-drawer-open { overflow: hidden; }
   .rm-mix-bar-text [data-bar-names] { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .rm-mix-bar .rm-btn { flex: none; min-height: 44px; padding-inline: 18px; }
 }
+
+/* ---------- 관리: 일별 추이 막대그래프 · 그날만 보기 ---------- */
+.rm-chart-card { background: var(--rm-surface); border: 1px solid var(--rm-line); border-radius: var(--rm-r-lg); padding: 18px 20px 12px; margin: 8px 0 24px; box-shadow: var(--rm-shadow-sm); }
+.rm-chart-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
+.rm-chart-filters { display: grid; gap: 6px; justify-items: end; }
+.rm-chart-filters .rm-chips { margin: 0; }
+.rm-chart { position: relative; padding: 12px 0 0 44px; overflow-x: auto; scrollbar-width: thin; }
+.rm-chart-y { position: absolute; left: 0; top: 12px; width: 40px; height: 200px; }
+.rm-chart-y span { position: absolute; right: 6px; transform: translateY(50%); font-size: 11px; color: var(--rm-caption); font-variant-numeric: tabular-nums; }
+.rm-chart-bars { position: relative; list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(var(--n), minmax(4px, 1fr)); column-gap: 2px; }
+.rm-chart-bars::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 200px; pointer-events: none;
+  border-bottom: 1px solid var(--rm-line); background: linear-gradient(to bottom, var(--rm-divider) 1px, transparent 1px) 0 0 / 100% 50% repeat-y; }
+.rm-chart-bars li { display: grid; grid-template-rows: 200px 22px; min-width: 0; }
+.rm-chart-col { position: relative; display: flex; align-items: flex-end; justify-content: center; height: 200px; text-decoration: none; border-radius: 4px; }
+.rm-chart-col:hover, .rm-chart-col:focus-visible { background: rgba(83, 64, 166, .06); }
+.rm-chart-bar { position: relative; width: 100%; max-width: 28px; background: #8b76d8; border-radius: 4px 4px 0 0; }
+.rm-chart-col:hover .rm-chart-bar { background: #7562cc; }
+.rm-chart-col.is-selected .rm-chart-bar { background: #5340a6; }
+.rm-chart-val { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); padding-bottom: 3px; font-size: 12px; font-weight: 700; color: var(--rm-ink); white-space: nowrap; }
+.rm-chart-tip { display: none; position: absolute; top: 4px; left: 50%; transform: translateX(-50%); z-index: 3; padding: 4px 8px; border-radius: 6px;
+  background: var(--rm-ink); color: #fff; font-size: 12px; white-space: nowrap; pointer-events: none; }
+.rm-chart-col:hover .rm-chart-tip, .rm-chart-col:focus-visible .rm-chart-tip { display: block; }
+.rm-chart-bars li:nth-child(-n+3) .rm-chart-tip { left: 0; transform: none; }
+.rm-chart-bars li:nth-last-child(-n+3) .rm-chart-tip { left: auto; right: 0; transform: none; }
+/* 날짜 글자는 자리 계산에서 빼서(절대 위치) 막대 폭이 들쭉날쭉하지 않게 */
+.rm-chart-x { position: relative; font-size: 11px; color: var(--rm-caption); line-height: 22px; font-variant-numeric: tabular-nums; }
+.rm-chart-x > span { position: absolute; left: 50%; transform: translateX(-50%); white-space: nowrap; }
+.rm-chart-bars li:first-child .rm-chart-x > span { left: 0; transform: none; }
+.rm-chart-bars li:last-child .rm-chart-x > span { left: auto; right: 0; transform: none; }
+.rm-day-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin: 8px 0 16px; }
+.rm-day-nav { display: flex; gap: 6px; flex-wrap: wrap; }
+.rm-stat-table .rm-left { text-align: left; white-space: normal; }
+.rm-day-mixes td:nth-child(3) { min-width: 200px; }
+@media (max-width: 767px) {
+  .rm-chart-filters { justify-items: start; }
+  .rm-chart-card { padding: 14px 12px 8px; }
+}

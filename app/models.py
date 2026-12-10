@@ -340,3 +340,13 @@ class GuestAICall(db.Model):
     session_key = db.Column(db.String(32), nullable=False, index=True)
     ip_key = db.Column(db.String(32), nullable=False, index=True)
     at = db.Column(db.DateTime, nullable=False, default=utcnow, index=True)
+
+
+class SourceStat(db.Model):
+    """하루(한국 날짜)마다 '어디서 들어왔는지'별 방문 수. 전체 주소는 저장하지 않고 사이트 이름만 남긴다.
+    같은 브라우저가 같은 경로로 하루에 여러 번 들어와도 한 번만 센다."""
+    __tablename__ = "source_stats"
+
+    day = db.Column(db.Date, primary_key=True)
+    source = db.Column(db.String(40), primary_key=True)
+    visits = db.Column(db.Integer, nullable=False, default=0)

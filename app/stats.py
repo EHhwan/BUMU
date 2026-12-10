@@ -7,14 +7,15 @@
 import re
 import secrets
 from datetime import date, datetime, time, timedelta
+from urllib.parse import urlsplit
 
 from flask import (Blueprint, abort, current_app, jsonify, make_response, redirect, render_template, request,
-                   send_from_directory, url_for)
+                   send_from_directory, session, url_for)
 from flask_login import current_user
 from sqlalchemy import func, text
 
 from .extensions import csrf, db
-from .models import AICall, DailyStat, Recipe, Review, User, Visitor, utcnow
+from .models import AICall, DailyStat, Recipe, Review, SourceStat, User, Visitor, utcnow
 
 bp = Blueprint("stats", __name__)
 
@@ -78,6 +79,65 @@ def _mark_staff(response):
                             secure=current_app.config.get("SESSION_COOKIE_SECURE", False))
 
 
+# ---------- 유입 경로 ----------
+# 이전 사이트 주소(Referer)의 도메인 → 알아보기 쉬운 이름. 위에서부터 먼저 맞는 것을 쓴다 (블로그가 네이버보다 먼저).
+KNOWN_SOURCES = [
+    ("blog.naver.com", "네이버 블로그"), ("cafe.naver.com", "네이버 카페"), ("search.naver.com", "네이버 검색"),
+    ("naver.com", "네이버"), ("search.daum.net", "다음 검색"), ("daum.net", "다음"), ("bing.com", "빙 검색"),
+    ("instagram.com", "인스타그램"), ("threads.net", "스레드"), ("threads.com", "스레드"),
+    ("youtube.com", "유튜브"), ("youtu.be", "유튜브"), ("facebook.com", "페이스북"),
+    ("t.co", "X(트위터)"), ("x.com", "X(트위터)"), ("twitter.com", "X(트위터)"), ("kakao.com", "카카오"),
+    ("everytime.kr", "에브리타임"), ("mangomarket.ai.kr", "검은망고"), ("webiz.im", "위비즈"),
+    ("disquiet.io", "디스콰이엇"), ("news.hada.io", "GeekNews"), ("velog.io", "벨로그"), ("tistory.com", "티스토리"),
+    ("github.com", "GitHub"), ("chatgpt.com", "ChatGPT"), ("chat.openai.com", "ChatGPT"), ("perplexity.ai", "Perplexity"),
+]
+# 링크 뒤에 붙이는 표시(?from=…) 중 자주 쓸 이름. 없는 이름은 '링크: 이름' 으로 센다.
+KNOWN_TAGS = {"webiz": "위비즈", "mango": "검은망고", "mangomarket": "검은망고", "insta": "인스타그램",
+              "instagram": "인스타그램", "threads": "스레드", "youtube": "유튜브", "shorts": "유튜브",
+              "everytime": "에브리타임", "eta": "에브리타임", "kakao": "카카오", "disquiet": "디스콰이엇",
+              "blog": "네이버 블로그", "naverblog": "네이버 블로그", "velog": "벨로그", "github": "GitHub"}
+DIRECT = "직접 방문"
+TAG_RE = re.compile(r"[^0-9a-z가-힣._-]")
+
+
+def classify_source():
+    """이번 요청이 어디서 왔는지. 사이트 안에서 옮겨 다닌 것이면 None.
+    ① 링크 표시(?from= 또는 ?utm_source=) ② 이전 사이트 주소의 도메인 ③ 둘 다 없으면 '직접 방문'"""
+    tag = TAG_RE.sub("", (request.args.get("from") or request.args.get("utm_source") or "").strip().lower())[:30]
+    if tag:
+        return KNOWN_TAGS.get(tag, f"링크: {tag}")
+    ref = request.referrer
+    if not ref:
+        return DIRECT
+    host = (urlsplit(ref).hostname or "").lower()
+    own = {(urlsplit(request.host_url).hostname or "").lower(),
+           (urlsplit(current_app.config.get("SITE_URL") or "").hostname or "").lower()}
+    if not host or host in own:
+        return None  # 우리 사이트 안에서 이동
+    if host.startswith("google.") or ".google." in host:
+        return "구글 검색"
+    for domain, label in KNOWN_SOURCES:
+        if host == domain or host.endswith("." + domain):
+            return label
+    return host.removeprefix("www.")[:40]
+
+
+def _count_source(day):
+    """같은 브라우저가 같은 경로로 오늘 이미 들어왔으면 세지 않는다 (서명된 세션 쿠키에 오늘 본 경로를 기억)."""
+    src = classify_source()
+    if not src:
+        return
+    seen = session.get("rm_src") or {}
+    today = day.isoformat()
+    names = seen.get("s", []) if seen.get("d") == today else []
+    if src in names:
+        return
+    session["rm_src"] = {"d": today, "s": (names + [src])[-20:]}
+    db.session.execute(text(
+        "INSERT INTO source_stats (day, source, visits) VALUES (:d, :s, 1) "
+        "ON CONFLICT (day, source) DO UPDATE SET visits = source_stats.visits + 1"), {"d": today, "s": src})
+
+
 def _valid_vid(value):
     return bool(value) and len(value) == 32 and all(c in "0123456789abcdef" for c in value)
 
@@ -100,6 +160,7 @@ def count_visit(response):
         day = today_kst()
         kind = _count_visitor(vid, day)
         _add(day, views=1, visitors=1 if kind else 0, new_visitors=1 if kind == "new" else 0)
+        _count_source(day)
         db.session.commit()
     except Exception:  # noqa: BLE001 - 통계 때문에 페이지가 깨지면 안 된다
         db.session.rollback()
@@ -222,4 +283,20 @@ def dashboard():
         "users": db.session.scalar(db.select(func.count()).select_from(User)),
     }
     peak = max((r.visitors for r in rows), default=0)
-    return render_template("stats.html", periods=periods, rows=rows, totals=totals, peak=peak, today=today)
+    return render_template("stats.html", periods=periods, rows=rows, totals=totals, peak=peak, today=today,
+                           sources=_source_table(today), site=current_app.config.get("SITE_URL") or request.url_root.rstrip("/"))
+
+
+def _source_table(today):
+    """유입 경로별 오늘·7일·30일·전체 방문 수 (최근 30일이 많은 순, 상위 20개)"""
+    def sums(start=None):
+        stmt = db.select(SourceStat.source, func.sum(SourceStat.visits)).group_by(SourceStat.source)
+        if start:
+            stmt = stmt.where(SourceStat.day >= start)
+        return dict(db.session.execute(stmt).all())
+    d1, d7, d30, all_ = sums(today), sums(today - timedelta(days=6)), sums(today - timedelta(days=29)), sums()
+    names = sorted(all_, key=lambda s: (-(d30.get(s) or 0), -(all_.get(s) or 0), s))[:20]
+    rows = [{"source": s, "today": d1.get(s, 0), "week": d7.get(s, 0), "month": d30.get(s, 0), "all": all_.get(s, 0)}
+            for s in names]
+    peak = max((r["month"] for r in rows), default=0)
+    return {"rows": rows, "peak": peak}

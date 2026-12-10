@@ -31,6 +31,32 @@
   <strong>{{ '{:,}'.format(totals.returning) }}개가 다른 날 다시 왔고</strong>,
   {{ '{:,}'.format(totals.installed) }}개가 홈 화면에 추가했어요. 가입한 사람은 모두 {{ '{:,}'.format(totals.users) }}명이에요.</p>
 
+<h2 class="h5 mt-4">유입 경로</h2>
+<p class="rm-small rm-muted">어디서 들어왔는지예요. 같은 브라우저가 같은 경로로 하루에 여러 번 와도 한 번만 세고, 사이트 안에서 옮겨 다닌 것은 세지 않아요.
+  ‘직접 방문’은 주소를 직접 입력했거나 즐겨찾기·카톡·인스타 앱처럼 이전 주소를 알려 주지 않는 곳에서 온 경우예요.</p>
+{% if sources.rows %}
+<div class="rm-stat-scroll">
+  <table class="rm-stat-table">
+    <thead><tr><th>경로</th><th>최근 30일</th><th>오늘</th><th>최근 7일</th><th>전체</th></tr></thead>
+    <tbody>
+      {% for s in sources.rows %}
+      <tr>
+        <td>{{ s.source }}</td>
+        <td><span class="rm-stat-bar" style="width: {{ (s.month / (sources.peak or 1) * 80) | round | int }}px" aria-hidden="true"></span>{{ s.month }}</td>
+        <td>{{ s.today }}</td><td>{{ s.week }}</td><td>{{ s.all }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<p class="text-secondary">아직 기록이 없어요.</p>
+{% endif %}
+<div class="rm-admin-tool mt-3">
+  <span class="rm-small">카톡·인스타·쇼츠처럼 이전 주소를 알려 주지 않는 곳에 올릴 때는 링크 뒤에 <b>?from=이름</b>을 붙이면 따로 셀 수 있어요.
+    예: <code>{{ site }}/?from=insta</code>, <code>{{ site }}/?from=everytime</code>, <code>{{ site }}/?from=webiz</code></span>
+</div>
+
 <h2 class="h5 mt-4">최근 30일</h2>
 {% if rows %}
 <div class="rm-stat-scroll">

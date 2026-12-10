@@ -32,12 +32,15 @@
   <p>{{ 'AI가 만든 재료와 순서를 확인하고 고친 뒤 저장하세요. 원본 레시피 출처가 함께 기록돼요.' if draft else '사진 없이도 재료와 조리 순서만으로 충분해요.' }}</p>
 </div>
 
+{# PC: 왼쪽 등록 칸, 오른쪽(따라 내려오는) 붙여넣기·도움말 / 휴대폰: 붙여넣기 → 등록 칸 순서로 한 줄 #}
+<div class="rm-form-layout">
+<aside class="rm-form-side">
 {% if not editing and not draft %}
 {# 메모·블로그 글 붙여넣기 → AI 가 칸 채우기 (등록 폼과 따로인 작은 폼) #}
-<details class="rm-panel rm-import" style="max-width:800px" {{ 'open' if (paste is defined and paste and not imported) or (paste is not defined) }}>
+<details class="rm-panel rm-import" {{ 'open' if (paste is defined and paste and not imported) or (paste is not defined) }}>
   <summary>
     <span class="rm-import-title">메모·블로그 글 붙여넣기</span>
-    <span class="rm-import-sub">적어 둔 레시피 글을 붙여 넣으면 AI가 제목, 재료와 양, 조리 순서를 아래 칸에 채워 줘요.</span>
+    <span class="rm-import-sub">적어 둔 레시피 글을 붙여 넣으면 AI가 제목, 재료와 양, 조리 순서를 등록 칸에 채워 줘요.</span>
   </summary>
   <form method="post" action="{{ url_for('recipes.import_text') }}" data-loading-form>
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -55,7 +58,17 @@
 </details>
 {% endif %}
 
-<form method="post" class="rm-stack" style="max-width:800px" novalidate
+  <div class="rm-panel rm-form-tips">
+    <h2 class="h6">작성 도움말</h2>
+    <ul>
+      <li>수량은 <b>2, 0.5, 1/2</b>처럼 숫자로, ‘약간’·‘적당량’은 단위 칸에 적어요. 그래야 인분을 바꿀 때 양이 계산되고 장보기에도 정확히 담겨요.</li>
+      <li>조리 순서는 한 단계에 한 동작씩 적으면 따라 하기 쉬워요.</li>
+      <li>완성 사진은 등록한 뒤 레시피 화면의 <b>‘만들어 봤어요’</b>에서 올릴 수 있어요.</li>
+      <li>공개한 레시피는 다른 사람이 AI 믹스의 재료로 쓸 수 있어요.</li>
+    </ul>
+  </div>
+</aside>
+<form method="post" class="rm-stack rm-form-main" novalidate
       action="{{ url_for('recipes.edit', recipe_id=recipe.id) if editing else url_for('recipes.new') }}">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   {% if draft %}<input type="hidden" name="draft" value="{{ draft.id }}">{% endif %}
@@ -110,6 +123,7 @@
     </div>
   </div>
 </form>
+</div>
 
 <template id="ingredient-template">{{ ingredient_row() }}</template>
 <template id="step-template">{{ step_row() }}</template>

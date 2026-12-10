@@ -1126,3 +1126,22 @@ body.rm-drawer-open { overflow: hidden; }
 .rm-import form { margin-top: 12px; }
 .rm-import textarea { background: var(--rm-surface); min-height: 160px; }
 .rm-import-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 10px; }
+
+/* ---------- 레시피 등록·수정 화면: PC 는 두 칸 (왼쪽 등록 칸 / 오른쪽 붙여넣기·도움말) ---------- */
+.rm-form-layout { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 24px; align-items: start; }
+.rm-form-main { grid-column: 1; grid-row: 1; min-width: 0; }
+.rm-form-side { grid-column: 2; grid-row: 1; position: sticky; top: 80px; display: grid; gap: 16px; }
+.rm-form-side .rm-import { margin-bottom: 0; }
+.rm-form-side .rm-import textarea { min-height: 220px; }
+.rm-form-tips h2 { margin: 0 0 8px; }
+.rm-form-tips ul { margin: 0; padding-left: 18px; display: grid; gap: 8px; font-size: 14px; color: var(--rm-muted); line-height: 1.55; }
+.rm-form-tips b { color: var(--rm-ink); font-weight: 600; }
+@media (max-width: 1023px) {
+  .rm-form-layout { grid-template-columns: minmax(0, 1fr); }
+  .rm-form-side { grid-column: 1; grid-row: 1; position: static; }
+  .rm-form-main { grid-row: 2; }
+  .rm-form-tips { display: none; }   /* 휴대폰은 화면이 좁아서 도움말은 숨기고, 붙여넣기 → 등록 칸 순서 */
+}
+/* 등록 칸의 조리 순서: '단계 1' 이 두 줄로 꺾이지 않게 */
+.rm-form-main .rm-step-row > .d-flex { flex: none; gap: 6px; align-items: center; }
+.rm-form-main [data-step-label] { white-space: nowrap; margin: 0 4px 0 0 !important; }

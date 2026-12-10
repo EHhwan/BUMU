@@ -3,7 +3,7 @@
   <h1>관리</h1>
 </div>
 <nav class="rm-tabs rm-admin-tabs" aria-label="관리 메뉴">
-  {% for key, label, endpoint in [('dashboard', '대시보드', 'admin.dashboard'), ('stats', '방문 통계', 'stats.dashboard'), ('recipes', '레시피', 'admin.recipes'), ('reviews', '후기', 'admin.reviews'), ('reports', '신고', 'admin.reports'), ('users', '사용자', 'admin.users')] %}
+  {% for key, label, endpoint in [('dashboard', '대시보드', 'admin.dashboard'), ('stats', '방문 통계', 'stats.dashboard'), ('recipes', '레시피', 'admin.recipes'), ('reviews', '후기', 'admin.reviews'), ('reports', '신고', 'admin.reports'), ('users', '사용자', 'admin.users'), ('challenges', '챌린지', 'challenge.admin')] %}
   <a href="{{ url_for(endpoint) }}" class="{{ 'active' if tab == key }}" {{ 'aria-current=page' if tab == key }}>{{ label }}</a>
   {% endfor %}
 </nav>

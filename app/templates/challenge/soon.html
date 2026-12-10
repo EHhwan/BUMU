@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}주간 믹스 챌린지 · {{ SERVICE_NAME }}{% endblock %}
+
+{% block content %}
+<div class="rm-soon rm-panel">
+  <div class="rm-eyebrow">주간 믹스 챌린지</div>
+  <h1 class="h3 mt-2">준비 중이에요</h1>
+  <p class="rm-muted">매주 하나의 주제(예: ‘이번 주 재료: 두부’)로 AI 믹스를 만들어 겨루는 이벤트를 준비하고 있어요. 열리면 메뉴와 알림으로 알려 드릴게요.</p>
+  <div class="d-flex gap-2 justify-content-center flex-wrap mt-3">
+    <a class="rm-btn" href="{{ url_for('mix.index') }}">지금 두 레시피 섞어 보기</a>
+    <a class="rm-btn rm-btn-secondary" href="{{ url_for('main.index') }}">첫 화면으로</a>
+  </div>
+</div>
+{% endblock %}

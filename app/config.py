@@ -49,6 +49,8 @@ class Config:
     KAKAO_JS_KEY = os.environ.get("KAKAO_JS_KEY", "").strip()
     # 카카오 로그인: 같은 카카오 앱의 REST API 키 (없으면 카카오 로그인 버튼을 숨긴다). Client Secret 은 켠 경우만
     KAKAO_REST_KEY = os.environ.get("KAKAO_REST_KEY", "").strip()
+    # 주간 믹스 챌린지 공개 여부. 당첨 보상을 정하기 전까지는 꺼 둔다 (일반 사용자에게 '준비 중', 운영자는 미리 보기)
+    CHALLENGE_OPEN = os.environ.get("CHALLENGE_OPEN", "").strip().lower() in ("1", "true", "yes", "on")
     KAKAO_CLIENT_SECRET = os.environ.get("KAKAO_CLIENT_SECRET", "").strip()
 
     # 방문 통계(/stats)를 볼 수 있는 아이디. 쉼표로 여러 개 (예: ADMIN_USERNAMES=myid)

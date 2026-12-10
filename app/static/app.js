@@ -1127,3 +1127,11 @@ document.addEventListener('click', function (e) {
   input.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(check, 400); });
   if (input.value) check();
 })();
+
+// 아직 열지 않은 기능(주간 믹스 챌린지): 누르면 이동하지 않고 '준비 중' 안내
+document.addEventListener('click', function (e) {
+  var a = e.target.closest('[data-soon]');
+  if (!a) return;
+  e.preventDefault();
+  if (window.rmToast) window.rmToast('주간 믹스 챌린지는 준비 중이에요. 열리면 이 메뉴와 알림으로 알려 드릴게요.');
+});

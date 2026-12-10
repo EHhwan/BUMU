@@ -1270,3 +1270,22 @@ body.rm-drawer-open { overflow: hidden; }
 .rm-tree li { position: relative; padding: 4px 0 4px 6px; }
 .rm-tree ul ul > li::before { content: ""; position: absolute; left: -18px; top: 16px; width: 14px; border-top: 2px solid var(--rm-lavender); }
 .rm-tree-meta { margin-left: 6px; font-size: 13px; color: var(--rm-caption); }
+/* ---------- 주간 믹스 챌린지 ---------- */
+.rm-challenge-link { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; padding: 10px 12px; border-radius: var(--rm-r-md);
+  background: var(--rm-ochre-tint); border: 1px solid #e3cc8b; color: var(--rm-ochre-text); font-weight: 700; font-size: 14px; text-decoration: none; }
+.rm-challenge-link span { font-weight: 600; font-size: 13px; }
+.rm-challenge-link:hover { color: var(--rm-ochre-text); filter: brightness(.98); }
+.rm-challenge-hero { padding: 22px 24px; border-radius: var(--rm-r-xl); background: var(--rm-ochre-tint); border: 1px solid #e3cc8b; border-top: 4px solid var(--rm-ochre); }
+.rm-challenge-hero h1 { margin: 6px 0 8px; }
+.rm-challenge-hero .rm-eyebrow { color: var(--rm-ochre-text); }
+.rm-challenge-meta { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 14px; color: var(--rm-muted); }
+.rm-challenge-meta b { color: var(--rm-ink); }
+.rm-preview-note { padding: 10px 14px; border-radius: var(--rm-r-md); background: var(--rm-lavender-tint); color: var(--rm-lavender-text); font-size: 14px; margin-bottom: 14px; }
+.rm-entry-rank { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.rm-entry-rank li { display: flex; gap: 12px; align-items: center; padding: 12px 14px; background: var(--rm-surface); border: 1px solid var(--rm-line); border-radius: var(--rm-r-md); }
+.rm-entry-no { flex: none; width: 32px; height: 32px; border-radius: 999px; display: grid; place-items: center; background: var(--rm-strong); color: var(--rm-ink); font-weight: 800; }
+.rm-entry-rank li.is-winner .rm-entry-no { background: var(--rm-ochre); color: #fff; }
+.rm-entry-rank .rm-entry-main { flex: 1; min-width: 0; }
+.rm-entry-rank .rm-entry-main a { font-weight: 700; }
+.rm-entry-score { flex: none; font-variant-numeric: tabular-nums; font-weight: 700; color: var(--rm-ink); }
+.rm-soon { max-width: 560px; margin: 32px auto; text-align: center; }

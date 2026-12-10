@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}챌린지 · 관리 · {{ SERVICE_NAME }}{% endblock %}
+
+{% block content %}
+{% include "admin/_tabs.html" %}
+
+<p class="rm-preview-note">
+  {% if open %}챌린지가 <b>공개</b> 상태예요 (CHALLENGE_OPEN=1).
+  {% else %}챌린지는 아직 <b>준비 중</b>이에요. 일반 사용자는 버튼을 누르면 ‘준비 중’ 안내만 봐요. 주제를 미리 만들어 두고 <a href="{{ url_for('challenge.index') }}">미리 보기</a>로 확인할 수 있어요. 당첨 보상을 정한 뒤 Render 환경변수 CHALLENGE_OPEN 을 1 로 바꾸면 공개돼요.{% endif %}
+</p>
+
+<section class="rm-panel" aria-labelledby="new-title">
+  <h2 id="new-title" class="h5">새 챌린지</h2>
+  <form method="post" class="rm-stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="rm-field"><label class="form-label" for="ch-title">주제</label>
+      <input id="ch-title" name="title" class="form-control" maxlength="60" required placeholder="예: 이번 주 재료: 두부"></div>
+    <div class="rm-field"><label class="form-label" for="ch-desc">설명 (선택)</label>
+      <input id="ch-desc" name="description" class="form-control" maxlength="300" placeholder="예: 두부가 들어간 레시피끼리, 또는 두부를 더해 섞어 보세요."></div>
+    <div class="rm-two">
+      <div class="rm-field"><label class="form-label" for="ch-start">시작일</label>
+        <input id="ch-start" type="date" name="starts_on" class="form-control" value="{{ today.isoformat() }}" required></div>
+      <div class="rm-field"><label class="form-label" for="ch-end">마감일 (비우면 7일)</label>
+        <input id="ch-end" type="date" name="ends_on" class="form-control"></div>
+    </div>
+    <div><button class="rm-btn">챌린지 만들기</button></div>
+  </form>
+</section>
+
+<h2 class="h5 mt-4">챌린지 목록</h2>
+{% if rows %}
+{% for c in rows %}
+<section class="rm-panel mt-2">
+  <div class="d-flex justify-content-between align-items-start gap-2 flex-wrap">
+    <div>
+      <b>{{ c.title }}</b>
+      <span class="rm-small rm-muted">{{ c.starts_on }} ~ {{ c.ends_on }}
+        · {{ '진행 중' if c.starts_on <= today <= c.ends_on else ('예정' if c.starts_on > today else '끝남') }}</span>
+      {% if c.description %}<p class="rm-small rm-muted mb-0">{{ c.description }}</p>{% endif %}
+    </div>
+    <form method="post" action="{{ url_for('challenge.admin_delete', challenge_id=c.id) }}" data-confirm="‘{{ c.title }}’ 챌린지를 지울까요? 참가 기록도 지워져요. (레시피는 그대로)">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="rm-btn rm-btn-quiet rm-btn-sm">지우기</button>
+    </form>
+  </div>
+  {% set list = ranked.get(c.id) %}
+  {% if list %}
+  <ol class="rm-entry-rank mt-2">
+    {% for x in list %}
+    <li class="{{ 'is-winner' if x.entry.is_winner }}">
+      <span class="rm-entry-no">{{ '🏆' if x.entry.is_winner else loop.index }}</span>
+      <div class="rm-entry-main"><a href="{{ url_for('recipes.detail', recipe_id=x.recipe.id) }}">{{ x.recipe.title }}</a>
+        <div class="rm-small rm-muted">{{ x.recipe.author.nickname }} · {{ x.score }}점</div></div>
+      <form method="post" action="{{ url_for('challenge.admin_winner', entry_id=x.entry.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="rm-btn rm-btn-secondary rm-btn-sm">{{ '우승 빼기' if x.entry.is_winner else '우승으로' }}</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ol>
+  {% elif list is not none %}<p class="rm-small rm-muted mt-2 mb-0">참가작이 없어요.</p>{% endif %}
+</section>
+{% endfor %}
+{% else %}
+<p class="text-secondary">아직 만든 챌린지가 없어요.</p>
+{% endif %}
+{% endblock %}

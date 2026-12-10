@@ -110,8 +110,9 @@ def create_app(overrides=None):
     from .stats import is_admin
     from .kakao_login import bp as kakao_bp
     from .notifications import bp as notify_bp
+    from .challenge import bp as challenge_bp
     for bp in (main_bp, auth_bp, recipes_bp, mix_bp, pantry_bp, stats_bp, seo_bp, admin_bp, account_bp, shopping_bp, events_bp, cards_bp,
-               kakao_bp, notify_bp):
+               kakao_bp, notify_bp, challenge_bp):
         app.register_blueprint(bp)
 
     @login_manager.user_loader

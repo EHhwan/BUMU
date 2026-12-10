@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}{{ ch.title }} · 주간 믹스 챌린지 · {{ SERVICE_NAME }}{% endblock %}
+
+{% block content %}
+{% if preview %}<p class="rm-preview-note">관리자 미리 보기예요. 일반 사용자에게는 아직 ‘준비 중’으로 보여요.</p>{% endif %}
+<section class="rm-challenge-hero">
+  <div class="rm-eyebrow"><a href="{{ url_for('challenge.index') }}">주간 믹스 챌린지</a> › 지난 챌린지</div>
+  <h1>{{ ch.title }}</h1>
+  {% if ch.description %}<p class="mb-2">{{ ch.description }}</p>{% endif %}
+  <div class="rm-challenge-meta"><span>기간 <b>{{ ch.starts_on.strftime('%Y.%m.%d') }} ~ {{ ch.ends_on.strftime('%m.%d') }}</b></span><span>참가 <b>{{ entries|length }}</b>개</span></div>
+</section>
+<section class="mt-4" aria-labelledby="entries-title">
+  <h2 id="entries-title" class="h5">결과</h2>
+  {% if entries %}{% with allow_withdraw=False %}{% include "challenge/_entries.html" %}{% endwith %}
+  {% else %}<p class="text-secondary">참가작이 없었어요.</p>{% endif %}
+</section>
+{% endblock %}

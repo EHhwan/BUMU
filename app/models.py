@@ -62,6 +62,41 @@ class Notification(db.Model):
     source_recipe = db.relationship("Recipe", foreign_keys=[source_recipe_id])
 
 
+class Challenge(db.Model):
+    """주간 믹스 챌린지 주제와 기간 (한국 날짜, 시작일·마감일 모두 포함)"""
+    __tablename__ = "challenges"
+
+    id = db.Column(db.Integer, primary_key=True)
+    title = db.Column(db.String(60), nullable=False)
+    description = db.Column(db.String(300), nullable=False, default="")
+    starts_on = db.Column(db.Date, nullable=False, index=True)
+    ends_on = db.Column(db.Date, nullable=False)
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+
+    entries = db.relationship("ChallengeEntry", back_populates="challenge", cascade="all, delete-orphan", passive_deletes=True)
+
+    def window(self):
+        """기간을 DB 시각(UTC)으로: [시작일 0시, 마감일 다음 날 0시) 한국 시간"""
+        from datetime import datetime, time, timedelta
+        start = datetime.combine(self.starts_on, time.min) - timedelta(hours=9)
+        return start, datetime.combine(self.ends_on + timedelta(days=1), time.min) - timedelta(hours=9)
+
+
+class ChallengeEntry(db.Model):
+    """챌린지 참가작 (회원의 공개 AI 믹스 레시피). 한 레시피는 한 챌린지에 한 번만."""
+    __tablename__ = "challenge_entries"
+    __table_args__ = (db.UniqueConstraint("challenge_id", "recipe_id", name="uq_challenge_recipe"),)
+
+    id = db.Column(db.Integer, primary_key=True)
+    challenge_id = db.Column(db.Integer, db.ForeignKey("challenges.id", ondelete="CASCADE"), nullable=False, index=True)
+    recipe_id = db.Column(db.Integer, db.ForeignKey("recipes.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    is_winner = db.Column(db.Boolean, nullable=False, default=False)
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+
+    challenge = db.relationship("Challenge", back_populates="entries")
+
+
 class SocialAccount(db.Model):
     """소셜 로그인 연결 (지금은 카카오). 카카오 회원번호만 저장하고 닉네임·이메일 같은 정보는 받지 않는다."""
     __tablename__ = "social_accounts"

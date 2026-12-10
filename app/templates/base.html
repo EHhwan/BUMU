@@ -103,6 +103,7 @@
         {% if current_user.is_authenticated %}
           <li><a href="{{ url_for('shopping.index') }}">🛒 장보기 목록 <small>산 재료는 보유 재료로</small></a></li>
           <li><a href="{{ url_for('notify.index') }}">알림 <small>내 레시피가 섞였어요</small></a></li>
+          <li><a href="{{ url_for('challenge.index') }}" {{ 'data-soon' if not challenge_open() and not is_admin() }}>주간 믹스 챌린지 <small>{{ '이번 주 주제로 섞어 보기' if challenge_open() else '준비 중' }}</small></a></li>
           <li><a href="{{ url_for('main.mypage') }}">내 레시피·즐겨찾기</a></li>
           <li><a href="{{ url_for('recipes.new') }}">레시피 등록</a></li>
           <li><a href="{{ url_for('account.settings') }}">계정 설정 <small>닉네임·비밀번호·탈퇴</small></a></li>
@@ -114,6 +115,7 @@
         {% else %}
           <li><a href="{{ url_for('auth.login', next=request.full_path if nav not in ('auth.login', 'auth.register') else None) }}">로그인</a></li>
           <li><a href="{{ url_for('auth.register') }}">회원가입 <small>무료 · 만든 레시피 저장</small></a></li>
+          <li><a href="{{ url_for('challenge.index') }}" {{ 'data-soon' if not challenge_open() }}>주간 믹스 챌린지 <small>{{ '이번 주 주제로 섞어 보기' if challenge_open() else '준비 중' }}</small></a></li>
         {% endif %}
       </ul>
       <p class="rm-drawer-legal"><a href="{{ url_for('account.terms') }}">이용약관</a> · <a href="{{ url_for('account.privacy') }}">개인정보 처리방침</a>{% if config.CONTACT_EMAIL %} · <a href="mailto:{{ config.CONTACT_EMAIL }}">문의</a>{% endif %}</p>

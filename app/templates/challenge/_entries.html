@@ -1,0 +1,21 @@
+{# 참가작 순위 목록: entries = ranked_entries(ch) #}
+<ol class="rm-entry-rank">
+  {% for x in entries %}
+  {% set e, r = x.entry, x.recipe %}
+  {% set others = r.sources|map(attribute='source_title')|list %}
+  <li class="{{ 'is-winner' if e.is_winner }}">
+    <span class="rm-entry-no" aria-label="{{ '우승' if e.is_winner else loop.index ~ '위' }}">{{ '🏆' if e.is_winner else loop.index }}</span>
+    <div class="rm-entry-main">
+      <a href="{{ url_for('recipes.detail', recipe_id=r.id) }}">{{ r.title }}</a>
+      <div class="rm-small rm-muted">{{ r.author_label }}{% if others|length >= 2 %} · {{ others[0] }} ＋ {{ others[1] }}{% endif %}</div>
+    </div>
+    <span class="rm-entry-score" title="좋아요 + 만들어 봤어요×3">{{ x.score }}점</span>
+    {% if allow_withdraw and current_user.is_authenticated and e.user_id == current_user.id %}
+    <form method="post" action="{{ url_for('challenge.withdraw', entry_id=e.id) }}" data-confirm="참가를 취소할까요?">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="rm-btn rm-btn-quiet rm-btn-sm">참가 취소</button>
+    </form>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ol>

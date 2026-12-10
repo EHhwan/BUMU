@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}주간 믹스 챌린지 · {{ SERVICE_NAME }}{% endblock %}
+
+{% block content %}
+{% if preview %}<p class="rm-preview-note">관리자 미리 보기예요. 일반 사용자에게는 아직 ‘준비 중’으로 보여요. (CHALLENGE_OPEN 을 켜면 공개)</p>{% endif %}
+
+{% if ch %}
+<section class="rm-challenge-hero" aria-labelledby="ch-title">
+  <div class="rm-eyebrow">이번 주 믹스 챌린지</div>
+  <h1 id="ch-title">{{ ch.title }}</h1>
+  {% if ch.description %}<p class="mb-2">{{ ch.description }}</p>{% endif %}
+  <div class="rm-challenge-meta">
+    <span>기간 <b>{{ ch.starts_on.strftime('%m.%d') }} ~ {{ ch.ends_on.strftime('%m.%d') }}</b></span>
+    <span>{{ '오늘 마감' if days_left == 0 else days_left ~ '일 남음' }}</span>
+    <span>참가 <b>{{ entries|length }}</b>개</span>
+    <span>당첨 혜택: {{ reward }}</span>
+  </div>
+</section>
+
+<section class="rm-panel mt-3" aria-labelledby="how-title">
+  <h2 id="how-title" class="h5">참가 방법</h2>
+  <ol class="rm-small mb-0">
+    <li>기간 안에 주제에 맞는 두 레시피를 골라 <a href="{{ url_for('mix.index') }}">AI 믹스</a>로 섞어요.</li>
+    <li>결과를 내 레시피로 저장하고 <b>공개</b>해요.</li>
+    <li>아래에서 그 레시피로 참가해요. 좋아요와 ‘만들어 봤어요’(×3)를 많이 받을수록 위로 올라가요.</li>
+  </ol>
+  {% if current_user.is_authenticated %}
+    {% if mine %}
+    <form method="post" action="{{ url_for('challenge.enter', challenge_id=ch.id) }}" class="d-flex gap-2 flex-wrap mt-3">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label class="rm-sr-only" for="entry-recipe">참가할 내 AI 믹스</label>
+      <select id="entry-recipe" name="recipe_id" class="form-select" style="max-width: 360px">
+        {% for r in mine %}<option value="{{ r.id }}">{{ r.title }}</option>{% endfor %}
+      </select>
+      <button class="rm-btn">이 레시피로 참가</button>
+    </form>
+    {% else %}
+    <p class="rm-small rm-muted mt-3 mb-0">참가할 수 있는 레시피가 없어요. 이번 기간에 만든 <b>공개</b> AI 믹스로만 참가할 수 있어요.</p>
+    {% endif %}
+  {% else %}
+  <p class="rm-small mt-3 mb-0"><a href="{{ url_for('auth.login', next=request.path) }}">로그인</a>하면 참가할 수 있어요.</p>
+  {% endif %}
+</section>
+
+<section class="mt-4" id="entries" aria-labelledby="entries-title">
+  <h2 id="entries-title" class="h5">참가작 순위</h2>
+  {% if entries %}{% with allow_withdraw=True %}{% include "challenge/_entries.html" %}{% endwith %}
+  {% else %}<p class="text-secondary">아직 참가작이 없어요. 첫 참가작의 주인공이 되어 보세요.</p>{% endif %}
+</section>
+{% else %}
+<div class="rm-panel rm-soon">
+  <div class="rm-eyebrow">주간 믹스 챌린지</div>
+  <h1 class="h4 mt-2">지금 진행 중인 챌린지가 없어요</h1>
+  <p class="rm-muted mb-0">다음 주제가 열리면 알려 드릴게요.</p>
+</div>
+{% endif %}
+
+{% if past %}
+<section class="mt-4" aria-labelledby="past-title">
+  <h2 id="past-title" class="h5">지난 챌린지</h2>
+  <ul>{% for c in past %}<li><a href="{{ url_for('challenge.past', challenge_id=c.id) }}">{{ c.title }}</a> <span class="rm-small rm-muted">{{ c.starts_on.strftime('%m.%d') }} ~ {{ c.ends_on.strftime('%m.%d') }}</span></li>{% endfor %}</ul>
+</section>
+{% endif %}
+{% endblock %}

@@ -2,7 +2,7 @@
 {% block title %}개인정보 처리방침 · {{ SERVICE_NAME }}{% endblock %}
 {% block description %}{{ SERVICE_NAME }}가 어떤 개인정보를 왜, 얼마 동안 처리하는지 안내해요.{% endblock %}
 {#- 서버 위치: 각 서비스 관리 화면에서 확인한 지역을 적는다 (비어 있으면 '해외'로 표시) -#}
-{% set REGION = {'render': '미국 (오리건)', 'neon': '미국 (오리건, AWS us-west-2)', 'supabase': '', 'google': '미국'} %}
+{% set REGION = {'render': '미국 (오리건)', 'neon': '미국 (오리건, AWS us-west-2)', 'supabase': '대한민국 (서울, AWS ap-northeast-2)', 'google': '미국'} %}
 {% set contact = config.CONTACT_EMAIL %}
 {% block content %}
 <article class="rm-legal">

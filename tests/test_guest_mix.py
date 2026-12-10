@@ -18,8 +18,13 @@ def pool(make_user, make_recipe):
             "secret": make_recipe(b, "비공개 레시피", public=False)}
 
 
-def try_mix(client, a, b, **headers):
-    return client.post("/mix", data={"own": a, "other": b, "goal": "한 그릇으로", "servings": 2},
+_n = iter(range(10**6))
+
+
+def try_mix(client, a, b, goal=None, **headers):
+    """목표를 매번 다르게 해서 보낸다 (같은 조합은 저장된 결과를 바로 써서 AI·체험 횟수를 쓰지 않으므로)"""
+    goal = goal if goal is not None else f"한 그릇으로 {next(_n)}"
+    return client.post("/mix", data={"own": a, "other": b, "goal": goal, "servings": 2},
                        environ_base={"REMOTE_ADDR": headers.get("ip", "10.0.0.1")})
 
 

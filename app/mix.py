@@ -2,12 +2,14 @@
 
 로그인하지 않은 사람도 공개 레시피 2개로 믹스를 체험할 수 있다 (하루 횟수 제한, guest.py).
 체험 결과를 저장하려고 로그인·가입하면 그 결과가 내 AI 결과로 옮겨져 그대로 이어진다."""
-from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
+from flask import Blueprint, abort, flash, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
+from sqlalchemy.orm import selectinload
 
-from . import ai, guest
+from . import ai, guest, mix_cache
 from .extensions import db
 from .models import AIDraft, Recipe
+from .pairing import pair_score, partners
 from .services import (ai_error_message, ai_rate_limited, new_draft, save_draft_as_recipe, source_info)
 
 bp = Blueprint("mix", __name__)
@@ -25,12 +27,12 @@ GOAL_EXAMPLES = [
 def _mix_candidates(extra_ids=()):
     """조합할 수 있는 레시피 목록. 다른 사람의 레시피는 커뮤니티 레시피를 먼저, 공공 레시피는 일부만 보여 준다.
     (공공 레시피가 1,000개가 넘어 전부 보여 주면 화면이 무거워진다. 다른 공공 레시피는 상세 화면의 '이 레시피와 조합'으로 고른다.)"""
-    own = db.session.scalars(db.select(Recipe).where(Recipe.author_id == current_user.id)
-                             .order_by(Recipe.created_at.desc())).all()
+    own = db.session.scalars(db.select(Recipe).options(selectinload(Recipe.ingredients))
+                             .where(Recipe.author_id == current_user.id).order_by(Recipe.created_at.desc())).all()
     others_visible = (Recipe.is_public.is_(True), Recipe.author_id != current_user.id)
-    community = db.session.scalars(db.select(Recipe).where(*others_visible, Recipe.origin != "public")
+    community = db.session.scalars(db.select(Recipe).options(selectinload(Recipe.ingredients)).where(*others_visible, Recipe.origin != "public")
                                    .order_by(Recipe.created_at.desc()).limit(200)).all()
-    public = db.session.scalars(db.select(Recipe).where(*others_visible, Recipe.origin == "public")
+    public = db.session.scalars(db.select(Recipe).options(selectinload(Recipe.ingredients)).where(*others_visible, Recipe.origin == "public")
                                 .order_by(Recipe.id).limit(MAX_PUBLIC_IN_LIST)).all()
     others = community + public
     # 상세 화면에서 고른 레시피가 목록에 없으면(공공 레시피 등) 맨 앞에 넣는다
@@ -43,6 +45,14 @@ def _mix_candidates(extra_ids=()):
     return own, others
 
 
+def _pairing_ctx(a, b, pool):
+    """화면에 보여 줄 예상 궁합: 지금 고른 A·B 의 궁합, A 와 잘 맞는 짝꿍 5개, 목록 전체의 궁합 점수"""
+    if not a:
+        return {"pair": None, "partners": [], "scores": {}}
+    top, scores = partners(a, pool)
+    return {"pair": pair_score(a, b) if b else None, "partners": top, "scores": scores}
+
+
 def _pick(candidates, recipe_id):
     by_id = {r.id: r for r in candidates}
     return by_id.get(recipe_id) or (candidates[0] if candidates else None)
@@ -50,9 +60,9 @@ def _pick(candidates, recipe_id):
 
 def _guest_candidates(extra_ids=()):
     """로그인하지 않은 사람이 고를 수 있는 레시피: 커뮤니티 공개 레시피 + 공공 레시피 일부 (+ 상세에서 고른 레시피)"""
-    community = db.session.scalars(db.select(Recipe).where(Recipe.is_public.is_(True), Recipe.origin != "public")
+    community = db.session.scalars(db.select(Recipe).options(selectinload(Recipe.ingredients)).where(Recipe.is_public.is_(True), Recipe.origin != "public")
                                    .order_by(Recipe.created_at.desc()).limit(200)).all()
-    public = db.session.scalars(db.select(Recipe).where(Recipe.is_public.is_(True), Recipe.origin == "public")
+    public = db.session.scalars(db.select(Recipe).options(selectinload(Recipe.ingredients)).where(Recipe.is_public.is_(True), Recipe.origin == "public")
                                 .order_by(Recipe.id).limit(MAX_PUBLIC_IN_LIST)).all()
     pool = community + public
     listed = {r.id for r in pool}
@@ -77,12 +87,17 @@ def _guest_index():
     servings = min(MAX_MIX_SERVINGS, max(1, values.get("servings", type=int) or (a.servings if a else 2)))
     ctx = dict(own=a, other=b, own_list=pool, other_list=pool, goal=goal, servings=servings, guest=True,
                remaining=guest.remaining_today(), daily_limit=guest.GUEST_DAILY_LIMIT,
-               max_servings=MAX_MIX_SERVINGS, goal_examples=GOAL_EXAMPLES)
+               max_servings=MAX_MIX_SERVINGS, goal_examples=GOAL_EXAMPLES, **_pairing_ctx(a, b, pool))
 
     if request.method == "POST":
         if not a or not b or a.id == b.id or a.id != a_id or b.id != b_id:
             flash("조합할 레시피 두 개를 서로 다르게 골라 주세요.", "danger")
             return render_template("mix/index.html", **ctx), 400
+        cached = mix_cache.get(a, b, goal, servings)
+        if cached:  # 같은 조합을 누군가 이미 만들었으면 AI 를 부르지 않고 바로 (체험 횟수도 쓰지 않음)
+            d = guest.new_guest_draft(cached, [source_info(a), source_info(b)], goal)
+            flash("같은 조합으로 만든 결과가 있어서 바로 불러왔어요.", "info")
+            return redirect(url_for("mix.guest_draft", gid=d.id, t=d.token))
         call_id, why = guest.try_use()
         if why == "daily":
             ctx["remaining"] = 0
@@ -98,6 +113,7 @@ def _guest_index():
             guest.refund(call_id)
             flash(ai_error_message(e), "danger")
             return render_template("mix/index.html", **ctx), 503
+        mix_cache.put(a, b, goal, servings, result)
         d = guest.new_guest_draft(result, [source_info(a), source_info(b)], goal)
         return redirect(url_for("mix.guest_draft", gid=d.id, t=d.token))
     return render_template("mix/index.html", **ctx)
@@ -114,13 +130,18 @@ def index():
     goal = values.get("goal", "").strip()[:300]
     servings = min(MAX_MIX_SERVINGS, max(1, values.get("servings", type=int) or (own.servings if own else 2)))
     ctx = dict(own=own, other=other, own_list=own_list, other_list=other_list, goal=goal, servings=servings,
-               max_servings=MAX_MIX_SERVINGS, goal_examples=GOAL_EXAMPLES)
+               max_servings=MAX_MIX_SERVINGS, goal_examples=GOAL_EXAMPLES, **_pairing_ctx(own, other, other_list))
 
     if request.method == "POST":
         # 화면에서 고른 id 가 내 레시피·다른 사람의 공개 레시피가 맞는지 서버에서 다시 확인한다
         if not own or own.id != values.get("own", type=int) or not other or other.id != values.get("other", type=int):
             flash("조합할 레시피를 다시 골라 주세요.", "danger")
             return render_template("mix/index.html", **ctx), 400
+        cached = mix_cache.get(own, other, goal, servings)
+        if cached:  # 같은 조합은 AI 를 부르지 않고 바로 (사용 횟수 제한에도 세지 않음)
+            draft = new_draft("ai_mix", cached, [source_info(own), source_info(other)], goal)
+            flash("같은 조합으로 만든 결과가 있어서 바로 불러왔어요.", "info")
+            return redirect(url_for("mix.draft", draft_id=draft.id))
         if ai_rate_limited():
             flash("AI를 너무 자주 불렀어요. 1분 뒤에 다시 시도해 주세요.", "warning")
             return render_template("mix/index.html", **ctx), 429
@@ -129,9 +150,29 @@ def index():
         except ai.AIUnavailable as e:
             flash(ai_error_message(e), "danger")
             return render_template("mix/index.html", **ctx), 503
+        mix_cache.put(own, other, goal, servings, result)
         draft = new_draft("ai_mix", result, [source_info(own), source_info(other)], goal)
         return redirect(url_for("mix.draft", draft_id=draft.id))
     return render_template("mix/index.html", **ctx)
+
+
+@bp.route("/mix/pairing")
+def pairing():
+    """레시피를 고를 때마다 화면이 부르는 예상 궁합 (AI 사용 없음).
+    a: 기준 레시피(A), b: 고른 레시피(B, 선택). 볼 수 있는 레시피만 계산한다."""
+    if current_user.is_authenticated:
+        own_list, pool = _mix_candidates([request.args.get("b", type=int)])
+        visible = {r.id: r for r in own_list + pool}
+    else:
+        pool = _guest_candidates([request.args.get("a", type=int), request.args.get("b", type=int)])
+        visible = {r.id: r for r in pool}
+    a, b = visible.get(request.args.get("a", type=int)), visible.get(request.args.get("b", type=int))
+    if a is None:
+        abort(404)
+    ctx = _pairing_ctx(a, b, pool)
+    return jsonify(pair=ctx["pair"], scores=ctx["scores"],
+                   partners=[{"id": r.id, "title": r.title, "meta": f"{r.author_label} · {r.servings}인분",
+                              **res} for r, res in ctx["partners"]])
 
 
 def _my_draft_or_404(draft_id):

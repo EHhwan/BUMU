@@ -131,7 +131,8 @@ def test_mix_broken_json(client, two, fake_ai):
 def test_ai_rate_limit(client, two, fake_ai):
     m = fake_ai(MIX_ANSWER)
     login(client)
-    codes = [mix(client, two).status_code for _ in range(AI_LIMIT + 1)]
+    # 목표를 매번 다르게 (같은 조합은 저장된 결과를 바로 써서 횟수에 세지 않으므로)
+    codes = [mix(client, two, goal=f"목표 {i}").status_code for i in range(AI_LIMIT + 1)]
     assert codes == [302] * AI_LIMIT + [429] and len(m.prompts) == AI_LIMIT
 
 

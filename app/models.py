@@ -350,3 +350,14 @@ class SourceStat(db.Model):
     day = db.Column(db.Date, primary_key=True)
     source = db.Column(db.String(40), primary_key=True)
     visits = db.Column(db.Integer, nullable=False, default=0)
+
+
+class MixCache(db.Model):
+    """같은 두 레시피·같은 목표·같은 인분으로 이미 만든 AI 믹스 결과. 다시 요청하면 AI 를 부르지 않고 바로 보여 준다.
+    원본을 고치면(updated_at 이 바뀌면) 열쇠가 달라져 새로 만든다."""
+    __tablename__ = "mix_cache"
+
+    key = db.Column(db.String(64), primary_key=True)
+    payload = db.Column(db.Text, nullable=False)
+    hits = db.Column(db.Integer, nullable=False, default=0)
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow, index=True)

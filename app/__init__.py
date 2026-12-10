@@ -115,8 +115,10 @@ def create_app(overrides=None):
         get = item.get if isinstance(item, dict) else lambda k: getattr(item, k)
         return format_amount(get("quantity"), get("unit"), factor)
 
+    from .pairing import level_of
     from .services import recipe_image
-    app.jinja_env.globals.update(format_quantity=format_quantity, CHANGE_TYPES=CHANGE_TYPES, recipe_image=recipe_image)
+    app.jinja_env.globals.update(format_quantity=format_quantity, CHANGE_TYPES=CHANGE_TYPES, recipe_image=recipe_image,
+                                 score_level=level_of)
 
     @app.template_global()
     def cook_time(minutes):

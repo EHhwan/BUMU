@@ -719,3 +719,43 @@ mark.rm-ink { background: linear-gradient(transparent 30%, var(--rm-mint-tint) 3
 .rm-admin-tool { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 10px 14px; margin: 0 0 12px;
   border: 1px dashed var(--rm-line); border-radius: var(--rm-r-md); background: var(--rm-soft); }
 .rm-footer .rm-footer-contact { font-size: 13px; margin: 0 0 4px; }
+
+/* ---------- 예상 궁합 · 짝꿍 · 기다리는 동안 단계 ---------- */
+.rm-pair { margin-top: 16px; padding: 14px 16px; border-radius: var(--rm-r-md); background: var(--rm-surface); border: 1px solid var(--rm-line); }
+.rm-pair-head { display: flex; align-items: center; gap: 10px; }
+.rm-pair-dot { width: 14px; height: 14px; border-radius: 50%; flex: none; box-shadow: 0 0 0 4px rgba(0,0,0,.04); }
+.rm-pair-dot.good, .rm-pair-meter.good span { background: #2f9e6e; }
+.rm-pair-dot.try, .rm-pair-meter.try span { background: #e8b94a; }
+.rm-pair-dot.bold, .rm-pair-meter.bold span { background: #e0604f; }
+.rm-pair-title { font-size: 16px; color: var(--rm-ink); }
+.rm-pair-title b { font-size: 22px; font-variant-numeric: tabular-nums; }
+.rm-pair-meter { height: 8px; border-radius: 4px; background: var(--rm-strong); margin: 10px 0 8px; overflow: hidden; }
+.rm-pair-meter span { display: block; height: 100%; border-radius: 4px; transition: width .3s ease-out; }
+.rm-pair-reasons { margin: 0; padding-left: 18px; font-size: 14px; color: var(--rm-body); }
+.rm-pair-note { margin: 8px 0 0; font-size: 12px; color: var(--rm-caption); }
+.rm-partners { margin-top: 14px; }
+.rm-partner-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.rm-partner { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--rm-line);
+  background: var(--rm-surface); font-size: 14px; color: var(--rm-ink); cursor: pointer; }
+.rm-partner:hover { border-color: #8f877a; }
+.rm-partner b { font-variant-numeric: tabular-nums; font-size: 13px; }
+.rm-partner.good b { color: #1f7a52; } .rm-partner.try b { color: #8a6508; } .rm-partner.bold b { color: #b3261e; }
+.rm-option-thumb { width: 56px; height: 56px; border-radius: 10px; object-fit: cover; flex: none; background: var(--rm-card); }
+.rm-dialog-option { display: flex !important; align-items: center; gap: 12px; text-align: left; }
+.rm-option-text { flex: 1; min-width: 0; display: grid; }
+.rm-option-text small { color: var(--rm-muted); }
+.rm-score-badge { flex: none; min-width: 48px; text-align: center; padding: 3px 8px; border-radius: 999px; font-size: 13px; font-weight: 700;
+  font-variant-numeric: tabular-nums; background: var(--rm-soft); color: var(--rm-muted); }
+.rm-score-badge:empty { display: none; }
+.rm-score-badge.good { background: #e3f4ec; color: #1f7a52; } .rm-score-badge.try { background: #fbf0d3; color: #8a6508; }
+.rm-score-badge.bold { background: #fde4e1; color: #b3261e; }
+.rm-progress { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 6px; font-size: 14px; }
+.rm-progress[hidden] { display: none; }
+.rm-progress li { display: flex; align-items: center; gap: 8px; color: var(--rm-disabled); }
+.rm-progress li::before { content: ""; width: 10px; height: 10px; border-radius: 50%; border: 2px solid currentColor; flex: none; }
+.rm-progress li.is-active { color: var(--rm-ink); font-weight: 600; }
+.rm-progress li.is-active::before { border-color: var(--rm-lavender); border-top-color: transparent; animation: rm-spin .8s linear infinite; }
+.rm-progress li.is-done { color: var(--rm-mint-text); }
+.rm-progress li.is-done::before { background: #2f9e6e; border-color: #2f9e6e; }
+@keyframes rm-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .rm-progress li.is-active::before { animation: none; } }

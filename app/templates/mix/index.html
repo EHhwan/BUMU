@@ -25,16 +25,18 @@
 {% macro source_dialog(kind, title, list, current) %}
 <dialog class="rm-dialog" id="{{ kind }}-dialog" aria-labelledby="{{ kind }}-dialog-title">
   <h2 id="{{ kind }}-dialog-title">{{ title }}</h2>
-  <p class="rm-small rm-muted">조합에 사용할 레시피 하나를 고르세요.{% if kind == 'other' or guest %} 공공 레시피는 일부만 보여요. 다른 공공 레시피는 레시피 둘러보기에서 찾은 뒤 ‘이 레시피와 조합’을 누르세요.{% endif %}</p>
+  <p class="rm-small rm-muted">조합에 사용할 레시피 하나를 고르세요.{% if kind == 'other' %} 오른쪽 숫자는 {{ '레시피 A' if guest else '내 레시피' }}와의 <b>예상 궁합</b>이에요.{% endif %}{% if kind == 'other' or guest %} 공공 레시피는 일부만 보여요. 다른 공공 레시피는 레시피 둘러보기에서 찾은 뒤 ‘이 레시피와 조합’을 누르세요.{% endif %}</p>
   {% if list|length > 8 %}
   <input type="search" class="form-control mt-3" placeholder="레시피 이름으로 찾기" aria-label="레시피 이름으로 찾기" data-dialog-filter="{{ kind }}">
   {% endif %}
   <div class="rm-dialog-options">
     {% for r in list %}
+    {% set img = recipe_image(r) %}
     <button type="button" class="rm-dialog-option" data-pick="{{ kind }}" data-id="{{ r.id }}" data-title="{{ r.title }}"
             data-meta="{{ r.author_label }} · {{ r.servings }}인분 · {{ cook_time(r.cook_time_min) }}" aria-current="{{ 'true' if current and current.id == r.id else 'false' }}">
-      <span><strong>{{ r.title }}</strong><br><small>{{ r.author_label }} · {{ r.servings }}인분 · {{ cook_time(r.cook_time_min) }}{{ ' · 나만 보기' if not r.is_public }}</small></span>
-      <span aria-hidden="true">선택 →</span>
+      <img class="rm-option-thumb" src="{{ img.src }}" {% if not img.is_default %}data-fallback="{{ img.fallback }}" {% endif %}alt="" width="56" height="56" loading="lazy" decoding="async">
+      <span class="rm-option-text"><strong>{{ r.title }}</strong><small>{{ r.author_label }} · {{ r.servings }}인분 · {{ cook_time(r.cook_time_min) }}{{ ' · 나만 보기' if not r.is_public }}</small></span>
+      {% if kind == 'other' %}{% set sc = scores.get(r.id) %}<span class="rm-score-badge {{ score_level(sc) }}" data-score-badge>{{ sc ~ '%' if sc is not none else '' }}</span>{% endif %}
     </button>
     {% endfor %}
   </div>
@@ -77,6 +79,30 @@
           {{ source_card('own', '레시피 A' if guest else '내 레시피', own, own_list) }}
           {{ source_card('other', '레시피 B' if guest else '다른 사람의 레시피', other, other_list) }}
         </div>
+        <div class="rm-pair" data-pair-box data-url="{{ url_for('mix.pairing') }}" aria-live="polite">
+          {% if pair %}
+          <div class="rm-pair-head">
+            <span class="rm-pair-dot {{ pair.level }}" aria-hidden="true"></span>
+            <span class="rm-pair-title">예상 궁합 <b data-pair-score>{{ pair.score }}%</b> · <span data-pair-label>{{ pair.label }}</span></span>
+          </div>
+          <div class="rm-pair-meter {{ pair.level }}" aria-hidden="true"><span style="width: {{ pair.score }}%"></span></div>
+          <ul class="rm-pair-reasons" data-pair-reasons>{% for why in pair.reasons %}<li>{{ why }}</li>{% endfor %}</ul>
+          {% endif %}
+          <p class="rm-pair-note">요리 종류·겹치는 재료·맛 방향으로 어림한 예상이에요. 실제 맛은 만들어 본 사람들의 후기로 확인하세요.</p>
+        </div>
+        {% if partners %}
+        <div class="rm-partners">
+          <div class="rm-small rm-muted mb-2">{{ '레시피 A' if guest else '내 레시피' }}와 잘 맞는 짝꿍</div>
+          <div class="rm-partner-list" data-partners>
+            {% for r, res in partners %}
+            <button type="button" class="rm-partner {{ res.level }}" data-pick="other" data-id="{{ r.id }}" data-title="{{ r.title }}"
+                    data-meta="{{ r.author_label }} · {{ r.servings }}인분 · {{ cook_time(r.cook_time_min) }}">
+              <span>{{ r.title }}</span><b>{{ res.score }}%</b>
+            </button>
+            {% endfor %}
+          </div>
+        </div>
+        {% endif %}
       </div>
 
       <div class="rm-panel">
@@ -107,6 +133,13 @@
         <span class="rm-idle">조합 레시피 만들기</span><span class="rm-loading">AI가 조합하는 중… (최대 1분)</span>
       </button>
       <p class="rm-small rm-muted mt-2" aria-live="polite" data-loading-status></p>
+      <ol class="rm-progress" data-progress hidden>
+        <li>두 레시피의 재료와 양념 비교</li>
+        <li>겹치는 재료 합치고 분량 맞추기</li>
+        <li>짠맛·단맛이 과하지 않게 조절</li>
+        <li>조리 순서를 한 흐름으로 정리</li>
+        <li>바꾼 이유 정리하고 마무리</li>
+      </ol>
     </aside>
   </div>
 </form>

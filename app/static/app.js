@@ -61,6 +61,20 @@
       });
       var status = $('[data-loading-status]');
       if (status) status.textContent = 'AI가 두 레시피를 분석하고 있어요. 화면을 닫지 말고 기다려 주세요.';
+      // 기다리는 동안 지금 어떤 일을 하는지 단계로 보여 준다 (실제 시간은 같아도 덜 지루하게)
+      var progress = $('[data-progress]');
+      if (progress) {
+        var steps = $$('li', progress), i = 0;
+        progress.hidden = false;
+        steps[0].classList.add('is-active');
+        var timer = setInterval(function () {
+          if (i >= steps.length - 1) { clearInterval(timer); return; }
+          steps[i].classList.remove('is-active');
+          steps[i].classList.add('is-done');
+          i += 1;
+          steps[i].classList.add('is-active');
+        }, 3500);
+      }
     });
   });
 
@@ -212,17 +226,98 @@
   }
 
   // ---------- AI 믹스: 원본 고르기 · 목표 예시 · 분량 요약 ----------
-  $$('[data-pick]').forEach(function (b) {
-    b.addEventListener('click', function () {
-      var kind = b.dataset.pick;
-      $('#' + kind + '-id').value = b.dataset.id;
-      $('#' + kind + '-name').textContent = b.dataset.title;
-      $('#' + kind + '-meta').textContent = b.dataset.meta;
-      $('#summary-' + kind).textContent = b.dataset.title;
-      $$('[data-pick="' + kind + '"]').forEach(function (x) { x.setAttribute('aria-current', String(x === b)); });
-      b.closest('dialog').close();
+  // 고르기 창의 레시피·'잘 맞는 짝꿍' 버튼 (짝꿍 버튼은 궁합이 바뀔 때 새로 그려지므로 문서 전체에서 받는다)
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-pick]');
+    if (!b || !$('#' + b.dataset.pick + '-id')) return;
+    var kind = b.dataset.pick;
+    $('#' + kind + '-id').value = b.dataset.id;
+    $('#' + kind + '-name').textContent = b.dataset.title;
+    $('#' + kind + '-meta').textContent = b.dataset.meta;
+    $('#summary-' + kind).textContent = b.dataset.title;
+    $$('[data-pick="' + kind + '"]').forEach(function (x) {
+      if (x.closest('dialog')) x.setAttribute('aria-current', String(x.dataset.id === b.dataset.id));
     });
+    var dlg = b.closest('dialog');
+    if (dlg) dlg.close();
+    refreshPairing(kind === 'own');
   });
+
+  // ---------- 예상 궁합: 고를 때마다 바로 다시 계산 (AI 사용 없음) ----------
+  var pairBox = $('[data-pair-box]');
+  function el(tag, cls, text) {
+    var x = document.createElement(tag);
+    if (cls) x.className = cls;
+    if (text !== undefined) x.textContent = text;
+    return x;
+  }
+  function renderPair(pair) {
+    if (!pairBox) return;
+    var note = $('.rm-pair-note', pairBox);
+    $$('.rm-pair-head, .rm-pair-meter, .rm-pair-reasons', pairBox).forEach(function (x) { x.remove(); });
+    if (!pair) return;
+    var head = el('div', 'rm-pair-head');
+    head.appendChild(el('span', 'rm-pair-dot ' + pair.level));
+    var title = el('span', 'rm-pair-title', '예상 궁합 ');
+    title.appendChild(el('b', '', pair.score + '%'));
+    title.appendChild(document.createTextNode(' · ' + pair.label));
+    head.appendChild(title);
+    var meter = el('div', 'rm-pair-meter ' + pair.level);
+    var bar = el('span');
+    bar.style.width = pair.score + '%';
+    meter.appendChild(bar);
+    var ul = el('ul', 'rm-pair-reasons');
+    pair.reasons.forEach(function (why) { ul.appendChild(el('li', '', why)); });
+    pairBox.insertBefore(head, note);
+    pairBox.insertBefore(meter, note);
+    pairBox.insertBefore(ul, note);
+  }
+  function renderPartners(list) {
+    var box = $('[data-partners]');
+    if (!box) return;
+    box.textContent = '';
+    list.forEach(function (p) {
+      var b = el('button', 'rm-partner ' + p.level);
+      b.type = 'button';
+      b.dataset.pick = 'other';
+      b.dataset.id = p.id;
+      b.dataset.title = p.title;
+      b.dataset.meta = p.meta;
+      b.appendChild(el('span', '', p.title));
+      b.appendChild(el('b', '', p.score + '%'));
+      box.appendChild(b);
+    });
+  }
+  function renderScores(scores, reorder) {
+    var dlg = $('#other-dialog');
+    if (!dlg) return;
+    var opts = $$('[data-pick="other"]', dlg);
+    opts.forEach(function (o) {
+      var s = scores[o.dataset.id], badge = $('[data-score-badge]', o);
+      if (!badge) return;
+      badge.textContent = s === undefined ? '' : s + '%';
+      badge.className = 'rm-score-badge ' + (s === undefined ? '' : s >= 70 ? 'good' : s >= 45 ? 'try' : 'bold');
+    });
+    if (reorder) {  // 기준 레시피(A)가 바뀌면 궁합 높은 순으로 다시 정렬
+      var box = opts.length ? opts[0].parentNode : null;
+      opts.sort(function (x, y) { return (scores[y.dataset.id] || -1) - (scores[x.dataset.id] || -1); })
+        .forEach(function (o) { box.appendChild(o); });
+    }
+  }
+  function refreshPairing(baseChanged) {
+    if (!pairBox || !window.fetch) return;
+    var a = $('#own-id') && $('#own-id').value, b = $('#other-id') && $('#other-id').value;
+    if (!a) return;
+    fetch(pairBox.dataset.url + '?a=' + encodeURIComponent(a) + (b ? '&b=' + encodeURIComponent(b) : ''),
+          {headers: {'Accept': 'application/json'}, credentials: 'same-origin'})
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (data) {
+        renderPair(data.pair);
+        if (baseChanged) renderPartners(data.partners);
+        renderScores(data.scores, baseChanged);
+      })
+      .catch(function () { /* 궁합은 참고용이라 실패해도 조용히 넘어간다 */ });
+  }
   // 고르기 창의 이름 검색 (공공 레시피까지 들어가 목록이 길어서)
   $$('[data-dialog-filter]').forEach(function (input) {
     input.addEventListener('input', function () {

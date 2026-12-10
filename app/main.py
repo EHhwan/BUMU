@@ -16,10 +16,13 @@ bp = Blueprint("main", __name__)
 
 PER_PAGE = 12
 TIME_FILTERS = {0: "시간 제한 없음", 15: "15분 이하", 30: "30분 이하", 60: "1시간 이하"}
-ORIGIN_FILTERS = {"all": "모든 레시피", "user": "직접 작성", "ai": "AI로 만든 레시피"}
 # 둘러보기는 두 칸으로 나눈다: 회원이 올린 레시피(직접 작성 + AI) / 공공 레시피(식품의약품안전처, 1,000개 이상)
 # 한 목록에 섞으면 공공 레시피가 페이지 대부분을 차지해 커뮤니티 레시피가 묻히기 때문이다.
-SOURCES = {"community": "커뮤니티 레시피", "public": "공공 레시피"}
+SOURCES = {"user": "회원 레시피", "ai": "AI 레시피", "public": "공공 레시피"}
+SOURCE_DESC = {"user": "회원이 직접 쓴 레시피", "ai": "두 레시피를 AI로 섞어 만든 레시피", "public": "식품의약품안전처 레시피 DB"}
+# 예전 주소: ?source=community (회원+AI 한 칸이던 때) · ?origin=user|ai|public (작성 방식 고르기)
+LEGACY_SOURCE = {"community": "user"}
+LEGACY_ORIGIN = {"user": "user", "ai": "ai", "public": "public"}
 # 정렬: 인기순은 '만들어 봤어요' 후기(수 + 평균 별점, 적은 후기는 보정)로 매긴다. 좋아요(보기에 맛있어 보임)는 따로
 SORTS = {"latest": "최신순", "popular": "인기순", "made": "만들어 본 순", "likes": "좋아요순"}
 SORT_ALIASES = {"rating": "popular"}  # 예전 주소(?sort=rating)도 인기순으로
@@ -38,17 +41,18 @@ def _squeeze(column):
     return func.replace(column, " ", "")
 
 
-def _browse_query(source, q, category, max_time, origin):
+def _browse_query(source, q, category, max_time):
     stmt = db.select(Recipe).where(Recipe.is_public.is_(True))
-    stmt = stmt.where(Recipe.origin == "public") if source == "public" else stmt.where(Recipe.origin != "public")
+    if source == "public":
+        stmt = stmt.where(Recipe.origin == "public")
+    elif source == "ai":
+        stmt = stmt.where(Recipe.origin.in_(Recipe.AI_ORIGINS))
+    else:
+        stmt = stmt.where(Recipe.origin == "user")
     if category != "전체":
         stmt = stmt.where(Recipe.category == category)
     if max_time:
         stmt = stmt.where(Recipe.cook_time_min > 0, Recipe.cook_time_min <= max_time)  # 0 = 시간 정보 없음
-    if origin == "user":
-        stmt = stmt.where(Recipe.origin == "user")
-    elif origin == "ai":
-        stmt = stmt.where(Recipe.origin.in_(Recipe.AI_ORIGINS))
     if q:
         # 띄어쓰기를 무시하고 비교한다: '새우두부계란찜' 으로도 '새우 두부 계란찜' 을 찾고, 그 반대도 된다
         like = f"%{_escape_like(_no_space(q))}%"
@@ -118,14 +122,14 @@ def _listing(home):
     category = request.args.get("category", "전체")
     if category not in CATEGORIES:
         category = "전체"
-    source = request.args.get("source", "community")
-    origin = request.args.get("origin", "all")
-    if origin == "public":  # 예전 주소(?origin=public)도 공공 레시피 칸으로
-        source = "public"
+    # 둘러보기는 세 칸: 회원 레시피(직접 쓴 것, 처음 보이는 칸) / AI 레시피 / 공공 레시피
+    source = request.args.get("source", "user")
+    source = LEGACY_SOURCE.get(source, source)
+    if request.args.get("origin") in LEGACY_ORIGIN and "source" not in request.args:
+        source = LEGACY_ORIGIN[request.args["origin"]]
+        home = False  # 예전 '작성 방식' 주소로 오면 첫 화면 꾸밈 없이 그 목록만
     if source not in SOURCES:
-        source = "community"
-    if source == "public" or origin not in ORIGIN_FILTERS:
-        origin = "all"  # 작성 방식은 커뮤니티 레시피에만 있다
+        source = "user"
     max_time = request.args.get("time", 0, type=int)
     if max_time not in TIME_FILTERS or source == "public":
         max_time = 0  # 공공 레시피에는 조리 시간 정보가 없다
@@ -134,7 +138,7 @@ def _listing(home):
     if sort not in SORTS:
         sort = "latest"
 
-    stmt = _browse_query(source, q, category, max_time, origin)
+    stmt = _browse_query(source, q, category, max_time)
     # 순위는 모두 일반 코드로 계산한다 (AI 사용 안 함)
     if sort == "made":
         n, score = review_order_columns()
@@ -156,20 +160,19 @@ def _listing(home):
     page = db.paginate(stmt, page=page_no, per_page=PER_PAGE, error_out=False)
     if page.pages and page_no > page.pages:  # 없는 페이지 번호를 넣으면 마지막 페이지로
         page = db.paginate(stmt, page=page.pages, per_page=PER_PAGE, error_out=False)
-    # 칸 이름 옆에 보여 줄 개수 (검색어·요리 종류는 두 칸에 똑같이 적용)
-    totals = {"community": _count(_browse_query("community", q, category, 0, "all")),
-              "public": _count(_browse_query("public", q, category, 0, "all"))}
-    filters = {"q": q, "category": category, "time": max_time, "origin": origin, "sort": sort, "source": source}
-    filtered = bool(q or category != "전체" or max_time or origin != "all")
+    # 칸 이름 옆에 보여 줄 개수 (검색어·요리 종류는 세 칸에 똑같이 적용)
+    totals = {key: _count(_browse_query(key, q, category, 0)) for key in SOURCES}
+    filters = {"q": q, "category": category, "time": max_time, "sort": sort, "source": source}
+    filtered = bool(q or category != "전체" or max_time)
     # 첫 화면(검색·필터 없이 처음 연 화면)에는 '이번 주 인기 레시피'를 맨 위에 보여 준다
-    front = home and not filtered and page.page == 1 and source == "community" and sort == "latest"
+    front = home and not filtered and page.page == 1 and source == "user" and sort == "latest"
     top = popular_this_week(8) if front else []  # 가로로 넘기는 목록이라 8개
     # 첫 화면의 '인기 믹스 레시피' (검색·필터 없이 커뮤니티 칸 첫 페이지일 때만)
-    landing = home and not filtered and page.page == 1 and source == "community"
+    landing = home and not filtered and page.page == 1 and source == "user"
     mixes = popular_mixes(9) if landing else []
     combos = front_combos() if landing else []
     return render_template("index.html", page=page, recipes=page.items, filters=filters, sources=SOURCES, totals=totals,
-                           categories=CATEGORIES, time_filters=TIME_FILTERS, origin_filters=ORIGIN_FILTERS, sorts=SORTS,
+                           categories=CATEGORIES, time_filters=TIME_FILTERS, sorts=SORTS, source_desc=SOURCE_DESC,
                            filtered=filtered, front=front, top=top, mixes=mixes, combos=combos, landing=landing,
                            **card_context(list(page.items) + list(top) + list(mixes)))
 

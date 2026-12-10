@@ -23,7 +23,7 @@ def test_admin_ai_recipes_show_house_name(app, client, make_user, make_recipe):
     assert '<span class="rm-meta-author">버무</span>' in detail and "관리자" not in detail.split("<footer")[0].split('class="rm-reviews"')[0]
     ld = json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', detail, re.S).group(1))
     assert ld["author"] == {"@type": "Organization", "name": "버무"}
-    html = client.get("/").get_data(as_text=True)
+    html = client.get("/recipes").get_data(as_text=True) + client.get("/recipes?source=ai").get_data(as_text=True)  # 회원·AI 칸
     cards = dict(re.findall(r'<h3><a href="/recipes/(\d+)">[^<]+</a></h3>.*?<div class="rm-author">([^<]+)</div>', html, re.S))
     assert cards[str(ai_id)] == "버무"
     assert cards[str(own_id)] == "관리자" and cards[str(their_ai)] == "맛탐험가"

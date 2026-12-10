@@ -97,7 +97,7 @@ def test_mix_without_photo_shows_two_source_photos_then_user_photo_wins(app, cli
     p1 = public_recipe(app, make_recipe, a, "된장국", "국·탕·찌개", PUBLIC_IMG)
     p2 = public_recipe(app, make_recipe, a, "새우 두부 계란찜", "반찬", "https://www.foodsafetykorea.go.kr/uploadimg/cook/10_00028_2.png")
     mix = make_mix(app, make_recipe, a, "된장 계란찜 덮밥", p1, p2, "밥·덮밥·볶음밥")
-    html = client.get("/").get_data(as_text=True)
+    html = client.get("/recipes?source=ai").get_data(as_text=True)
     card = card_media(html, mix)
     assert 'class="rm-split"' in card and PUBLIC_IMG in card and "10_00028_2.png" in card
     assert "원본 레시피 사진</span>" in card
@@ -110,7 +110,7 @@ def test_mix_without_photo_shows_two_source_photos_then_user_photo_wins(app, cli
     Image.new("RGB", (300, 200)).save(buf, "PNG")
     buf.seek(0)
     client.post(f"/recipes/{mix}/review", data={"rating": "5", "photo": (buf, "a.png")}, content_type="multipart/form-data")
-    card = card_media(client.get("/").get_data(as_text=True), mix)
+    card = card_media(client.get("/recipes?source=ai").get_data(as_text=True), mix)
     assert 'class="rm-split"' not in card and "만들어 본 사람 사진</span>" in card
     detail = client.get(f"/recipes/{mix}").get_data(as_text=True)
     assert "사진: 맛탐험가님이 ‘만들어 봤어요’ 후기로 올린 사진이에요" in detail

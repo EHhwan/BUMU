@@ -29,6 +29,8 @@ def canonical_url():
     """이 페이지의 대표 주소. 검색어·정렬·페이지 같은 조건은 빼고, 공공 레시피 칸만 구분한다."""
     if request.endpoint in ("main.index", "main.browse") and request.args.get("source") == "public":
         return abs_url("main.index", source="public")
+    if request.endpoint in ("main.index", "main.browse") and request.args.get("source") == "ai":
+        return abs_url("main.browse", source="ai")
     return site_url() + request.path
 
 # 네이버 서치어드바이저 권장: 제목 40자, 설명 80자 이내 (구글 검색 결과에서도 잘리지 않는 길이)
@@ -140,7 +142,8 @@ def sitemap():
         return d.date().isoformat() if d else None
 
     urls = [(abs_url("main.index"), newest(Recipe.origin != "public")),
-            (abs_url("main.browse"), newest(Recipe.origin != "public")),
+            (abs_url("main.browse"), newest(Recipe.origin == "user")),
+            (abs_url("main.browse", source="ai"), newest(Recipe.origin.in_(Recipe.AI_ORIGINS))),
             (abs_url("main.index", source="public"), newest(Recipe.origin == "public"))]
     rows = db.session.execute(db.select(Recipe.id, Recipe.updated_at).where(Recipe.is_public.is_(True))
                               .order_by(Recipe.id)).all()

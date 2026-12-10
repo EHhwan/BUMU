@@ -17,7 +17,8 @@
       <a class="rm-btn rm-btn-secondary" href="{{ url_for('pantry.index') }}">냉장고 재료로 찾기</a>
     </div>
     <ul class="rm-hero-facts">
-      <li><b>{{ '{:,}'.format(totals.community) }}</b>회원 레시피</li>
+      <li><b>{{ '{:,}'.format(totals.user) }}</b>회원 레시피</li>
+      <li><b>{{ '{:,}'.format(totals.ai) }}</b>AI 레시피</li>
       <li><a href="{{ url_for('main.index', source='public') }}"><b>{{ '{:,}'.format(totals.public) }}</b>공공 레시피</a></li>
       <li><b>%</b>고르면 바로 보이는 예상 궁합</li>
     </ul>
@@ -110,7 +111,7 @@
     <div class="rm-head-actions">
       <button type="button" class="rm-scroll-btn" data-scroll-target="mix-grid" data-dir="-1" aria-label="이전 믹스">‹</button>
       <button type="button" class="rm-scroll-btn" data-scroll-target="mix-grid" data-dir="1" aria-label="다음 믹스">›</button>
-      <a class="rm-btn rm-btn-secondary" href="{{ url_for('main.browse', origin='ai', sort='made') }}">AI 레시피 전체 <span aria-hidden="true">→</span></a>
+      <a class="rm-btn rm-btn-secondary" href="{{ url_for('main.browse', source='ai', sort='made') }}">AI 레시피 전체 <span aria-hidden="true">→</span></a>
     </div>
   </div>
   <div class="rm-mix-grid" id="mix-grid">
@@ -130,7 +131,8 @@
   <div class="rm-category-list" aria-label="요리 종류">
     {% for c in categories %}<a class="rm-pill-btn" href="{{ url_for('main.browse', category=c) }}">{{ c }}</a>{% endfor %}
   </div>
-  <a class="rm-btn rm-btn-wide" href="{{ url_for('main.browse') }}">회원 레시피 {{ '{:,}'.format(totals.community) }}개 둘러보기 →</a>
+  <a class="rm-btn rm-btn-wide" href="{{ url_for('main.browse') }}">회원 레시피 {{ '{:,}'.format(totals.user) }}개 둘러보기 →</a>
+  <a class="rm-btn rm-btn-secondary rm-btn-wide" href="{{ url_for('main.browse', source='ai') }}">AI 레시피 {{ '{:,}'.format(totals.ai) }}개 보기 →</a>
   <a class="rm-btn rm-btn-secondary rm-btn-wide" href="{{ url_for('main.index', source='public') }}">공공 레시피 {{ '{:,}'.format(totals.public) }}개 보기 →</a>
 </section>
 {% endif %}
@@ -138,9 +140,9 @@
 <div class="rm-browse{{ ' is-home' if landing }}">
 
 <div class="rm-section-top">
-  {% if landing %}<h2>레시피 둘러보기</h2>{% else %}<h1 class="rm-browse-title">{{ '공공 레시피' if filters.source == 'public' else '레시피 둘러보기' }}</h1>{% endif %}
+  {% if landing %}<h2>레시피 둘러보기</h2>{% else %}<h1 class="rm-browse-title">{{ sources[filters.source] if filters.source != 'user' else '레시피 둘러보기' }}</h1>{% endif %}
   <form class="rm-searchbar" method="get" action="{{ url_for(request.endpoint) }}" role="search">
-    {% for key in ('source', 'category', 'time', 'origin', 'sort') %}{% if request.args.get(key) %}<input type="hidden" name="{{ key }}" value="{{ request.args.get(key) }}">{% endif %}{% endfor %}
+    {% for key in ('source', 'category', 'time', 'sort') %}{% if request.args.get(key) %}<input type="hidden" name="{{ key }}" value="{{ request.args.get(key) }}">{% endif %}{% endfor %}
     <input class="form-control" type="search" name="q" value="{{ filters.q }}" maxlength="40" aria-label="레시피 검색" placeholder="요리 이름이나 재료로 검색">
     <button class="rm-btn rm-btn-secondary">검색</button>
   </form>
@@ -149,9 +151,9 @@
 
 <nav class="rm-source-switch" aria-label="레시피 출처">
   {% for key, label in sources.items() %}
-  <a href="{{ url_with(source=None if key == 'community' else key, origin=None, time=None) }}" {{ 'aria-current=page' if filters.source == key }}>
+  <a class="rm-source-{{ key }}" href="{{ url_with(source=None if key == 'user' else key, origin=None, time=None if key == 'public' else filters.time) }}" {{ 'aria-current=page' if filters.source == key }}>
     <span class="rm-source-name">{{ label }}</span>
-    <span class="rm-source-desc">{{ '회원이 직접 올리거나 AI로 만든 레시피' if key == 'community' else '식품의약품안전처 레시피 DB' }}</span>
+    <span class="rm-source-desc">{{ source_desc[key] }}</span>
     <span class="rm-source-total">{{ totals[key] }}개</span>
   </a>
   {% endfor %}
@@ -165,24 +167,19 @@
   </div>
   <form class="rm-filter-selects" method="get" action="{{ url_for(request.endpoint) }}" data-autosubmit>
     {% for key in ('q', 'source', 'category', 'sort') %}{% if request.args.get(key) %}<input type="hidden" name="{{ key }}" value="{{ request.args.get(key) }}">{% endif %}{% endfor %}
-    {% if filters.source == 'community' %}
+    {% if filters.source != 'public' %}
     <div>
       <label class="form-label" for="time-filter">조리 시간</label>
       <select class="form-select" id="time-filter" name="time">
         {% for minutes, label in time_filters.items() %}<option value="{{ minutes }}" {{ 'selected' if filters.time == minutes }}>{{ label }}</option>{% endfor %}
       </select>
     </div>
-    <div>
-      <label class="form-label" for="origin-filter">작성 방식</label>
-      <select class="form-select" id="origin-filter" name="origin">
-        {% for key, label in origin_filters.items() %}<option value="{{ key }}" {{ 'selected' if filters.origin == key }}>{{ label }}</option>{% endfor %}
-      </select>
-    </div>
+    {% if filters.source == 'user' %}<p class="rm-small rm-muted mb-0 rm-filter-note">자주 해 먹는 요리를 올려 주세요. 다른 사람이 AI 믹스 재료로 쓸 수 있어요. <a href="{{ url_for('recipes.new') }}">레시피 등록 →</a></p>{% endif %}
     {% else %}
     <p class="rm-small rm-muted mb-0">식품안전나라 ‘조리식품의 레시피 DB’에서 가져온 레시피예요. 원본에 조리 시간이 없어 시간 조건은 쓸 수 없어요. AI 레시피 믹스와 보유 재료 추천에도 쓸 수 있어요.</p>
     {% endif %}
     <noscript><button class="rm-btn rm-btn-secondary">적용</button></noscript>
-    {% if filtered %}<a class="rm-btn rm-btn-quiet" href="{{ url_for(request.endpoint, source=filters.source if filters.source == 'public' else None, sort=filters.sort if filters.sort != 'latest' else None) }}">검색·필터 초기화</a>{% endif %}
+    {% if filtered %}<a class="rm-btn rm-btn-quiet" href="{{ url_for(request.endpoint, source=filters.source if filters.source != 'user' else None, sort=filters.sort if filters.sort != 'latest' else None) }}">검색·필터 초기화</a>{% endif %}
   </form>
 </div>
 
@@ -193,18 +190,21 @@
   <span class="rm-count">{{ page.total }}개</span>
 </div>
 
-{% set other = 'public' if filters.source == 'community' else 'community' %}
-{% if filters.q and totals[other] %}
-<a class="rm-other-hint rm-other-{{ other }}" href="{{ url_with(source=None if other == 'community' else other, origin=None, time=None) }}">
+{% if filters.q %}
+{% for other in sources if other != filters.source and totals[other] %}
+<a class="rm-other-hint rm-other-{{ other }}" href="{{ url_with(source=None if other == 'user' else other, origin=None, time=None) }}">
   <span class="rm-other-count">{{ totals[other] }}<small>개</small></span>
-  <span class="rm-other-text"><strong>{{ sources[other] }}에도 ‘{{ filters.q }}’ 검색 결과가 있어요</strong><span>{{ '식품의약품안전처 레시피 DB에서 찾은 결과예요.' if other == 'public' else '회원이 올리거나 AI로 만든 레시피에서 찾은 결과예요.' }}</span></span>
+  <span class="rm-other-text"><strong>{{ sources[other] }}에도 ‘{{ filters.q }}’ 검색 결과가 있어요</strong><span>{{ source_desc[other] }}에서 찾은 결과예요.</span></span>
   <span class="rm-btn rm-btn-sm rm-other-go" aria-hidden="true">{{ sources[other] }}에서 보기 →</span>
 </a>
+{% endfor %}
 {% endif %}
 
 {% call recipe_grid(recipes, likes, liked, marked, reviews=reviews) %}
   {% if filters.source == 'public' and not filtered %}
     {{ empty("아직 가져온 공공 레시피가 없어요.", "관리자가 식품안전나라 인증키를 설정하면 서버를 켤 때 자동으로 가져와요.") }}
+  {% elif filters.source == 'ai' and not filtered %}
+    {{ empty("아직 공개된 AI 레시피가 없어요.", "두 레시피를 골라 AI로 섞고, 저장한 뒤 공개해 보세요.", url_for('mix.index'), "두 레시피 섞어 보기") }}
   {% elif filtered %}
     {{ empty("조건에 맞는 레시피가 없어요.", "검색어나 요리 종류·조리 시간 조건을 바꿔 보세요.", url_for(request.endpoint), "검색·필터 초기화") }}
   {% else %}

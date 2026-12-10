@@ -1,4 +1,5 @@
 """2·3차: 레시피 등록·수정·삭제, 둘러보기(검색·필터·정렬), 좋아요·즐겨찾기, 재료량 표시"""
+import re
 import sqlite3
 
 import pytest
@@ -122,13 +123,14 @@ def test_browse_search_filter_sort(client, app, make_user, make_recipe):
 
     assert titles("/?q=들기름") == ["들기름 국수"]          # 재료 이름으로 검색
     assert titles("/?q=김치") == ["김치볶음밥"]
-    assert titles("/?q=%25") == ["100% 버섯전"]            # % 는 그대로 검색 (와일드카드 아님)
+    assert titles("/?q=%25&source=ai") == ["100% 버섯전"]  # % 는 그대로 검색 (와일드카드 아님), AI 레시피 칸
     assert titles("/?category=면") == ["들기름 국수"]
     assert titles("/?time=15") == ["들기름 국수"]
     assert titles("/?origin=ai") == ["100% 버섯전"]
     assert titles("/?origin=user") == ["김치볶음밥", "들기름 국수"]
-    page = client.get("/?sort=likes").get_data(as_text=True)
-    assert page.index(">100% 버섯전</a>") < page.index(">들기름 국수</a>") < page.index(">김치볶음밥</a>")  # 좋아요 2 > 1 > 0
+    assert titles("/recipes?source=ai") == ["100% 버섯전"] and titles("/recipes") == ["김치볶음밥", "들기름 국수"]  # 세 칸
+    page = client.get("/recipes?sort=likes").get_data(as_text=True)
+    assert page.index(">들기름 국수</a>") < page.index(">김치볶음밥</a>")  # 좋아요 1 > 0
     assert "조건에 맞는 레시피가 없어요" in client.get("/?q=없는요리").get_data(as_text=True)
 
 
@@ -174,3 +176,27 @@ def test_old_database_gets_category_column(tmp_path):
         cols = {c["name"] for c in db.inspect(db.engine).get_columns("recipes")}
         assert "category" in cols
         db.engine.dispose()
+
+
+def test_browse_three_sources_and_legacy_addresses(client, make_user, make_recipe):
+    a = make_user()
+    make_recipe(a, "직접 쓴 김치찌개", category="국·탕·찌개")
+    make_recipe(a, "AI 버섯 리소토", origin="ai_mix")
+    make_recipe(a, "AI 맞춤 볶음밥", origin="ai_pantry")
+    make_recipe(a, "공공 된장국", origin="public")
+
+    def titles(url):
+        page = client.get(url).get_data(as_text=True).split('class="rm-source-switch"')[1]
+        return sorted(t for t in ("직접 쓴 김치찌개", "AI 버섯 리소토", "AI 맞춤 볶음밥", "공공 된장국") if f">{t}</a>" in page)
+
+    assert titles("/recipes") == ["직접 쓴 김치찌개"]                                   # 처음 보이는 칸: 회원 레시피
+    assert titles("/recipes?source=ai") == ["AI 맞춤 볶음밥", "AI 버섯 리소토"]
+    assert titles("/recipes?source=public") == ["공공 된장국"]
+    assert titles("/recipes?source=community") == ["직접 쓴 김치찌개"]                 # 예전 주소
+    assert titles("/?origin=ai") == ["AI 맞춤 볶음밥", "AI 버섯 리소토"] and titles("/?origin=public") == ["공공 된장국"]
+    page = client.get("/recipes").get_data(as_text=True)
+    assert "회원 레시피" in page and "AI 레시피" in page and "공공 레시피" in page and "작성 방식" not in page
+    assert re.search(r'rm-source-user" href="/recipes"\s+aria-current=page', page)
+    # 검색하면 다른 칸에 있는 결과도 알려 준다
+    found = client.get("/recipes?q=AI").get_data(as_text=True)
+    assert "AI 레시피에도 ‘AI’ 검색 결과가 있어요" in found and "공공 레시피에도" not in found

@@ -208,8 +208,10 @@ textarea.form-control { min-height: 96px; }
 /* 다른 칸에도 검색 결과가 있을 때: 개수를 크게, 틴트 카드 전체가 링크 */
 .rm-other-hint { display: flex; align-items: center; gap: 16px; padding: 14px 20px; margin: 0 0 12px; border-radius: var(--rm-r-lg); border: 1px solid #a9d3c5; border-left: 6px solid var(--rm-mint); background: var(--rm-mint-tint); box-shadow: var(--rm-shadow-sm); color: var(--rm-body); transition: box-shadow .15s ease-out, transform .15s ease-out, border-color .15s ease-out; }
 .rm-other-hint:hover { box-shadow: var(--rm-shadow-md); transform: translateY(-1px); border-color: var(--rm-mint-text); color: var(--rm-body); }
-.rm-other-hint.rm-other-community { border-color: #f6cfb6; border-left-color: var(--rm-peach); background: var(--rm-peach-tint); }
-.rm-other-hint.rm-other-community:hover { border-color: var(--rm-peach-text); }
+.rm-other-hint.rm-other-user { border-color: #f6cfb6; border-left-color: var(--rm-peach); background: var(--rm-peach-tint); }
+.rm-other-hint.rm-other-ai { border-color: #d8cff4; border-left-color: var(--rm-lavender); background: var(--rm-lavender-tint); }
+.rm-other-hint.rm-other-ai:hover { border-color: var(--rm-lavender-text); }
+.rm-other-hint.rm-other-user:hover { border-color: var(--rm-peach-text); }
 .rm-other-count { font-size: 32px; font-weight: 600; letter-spacing: -.03em; color: var(--rm-display); font-variant-numeric: tabular-nums; line-height: 1; white-space: nowrap; }
 .rm-other-count small { font-size: 16px; font-weight: 500; margin-left: 2px; letter-spacing: 0; }
 .rm-other-text { display: grid; gap: 2px; min-width: 0; }
@@ -219,12 +221,13 @@ textarea.form-control { min-height: 96px; }
 @media (max-width: 767px) { .rm-other-hint { flex-wrap: wrap; gap: 8px 12px; padding: 12px 14px; } .rm-other-text strong { font-size: 16px; } .rm-other-go { margin-left: 0; width: 100%; } }
 
 /* 커뮤니티 레시피 / 공공 레시피 전환: 개수가 가장 크게 */
-.rm-source-switch { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0 0 12px; }
+.rm-source-switch { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0 0 12px; }
 .rm-source-switch a { display: grid; grid-template-columns: 1fr auto; gap: 0 12px; align-items: center; padding: 12px 20px; border: 1px solid var(--rm-line); border-radius: var(--rm-r-lg); background: var(--rm-surface); box-shadow: var(--rm-shadow-sm); color: var(--rm-ink); transition: box-shadow .15s ease-out, transform .15s ease-out, border-color .15s ease-out; }
 .rm-source-switch a:hover { border-color: #8f877a; box-shadow: var(--rm-shadow-md); transform: translateY(-1px); }
 .rm-source-switch a[aria-current="page"] { border-color: var(--rm-display); background: var(--rm-strong); box-shadow: inset 0 0 0 1px var(--rm-display), var(--rm-shadow-sm); }
-.rm-source-switch a:first-child[aria-current="page"] { background: var(--rm-peach-tint); }
-.rm-source-switch a:last-child[aria-current="page"] { background: var(--rm-mint-tint); }
+.rm-source-switch a.rm-source-user[aria-current="page"] { background: var(--rm-peach-tint); }
+.rm-source-switch a.rm-source-ai[aria-current="page"] { background: var(--rm-lavender-tint); }
+.rm-source-switch a.rm-source-public[aria-current="page"] { background: var(--rm-mint-tint); }
 .rm-source-name { font-weight: 600; font-size: 18px; letter-spacing: -.01em; }
 .rm-source-desc { grid-column: 1; font-size: 13px; color: var(--rm-caption); }
 .rm-source-total { grid-column: 2; grid-row: 1 / span 2; font-size: 32px; font-weight: 600; letter-spacing: -.03em; color: var(--rm-display); font-variant-numeric: tabular-nums; line-height: 1; }
@@ -1102,3 +1105,12 @@ body.rm-drawer-open { overflow: hidden; }
 /* 카카오톡 공유 버튼 (카카오 브랜드 노랑) */
 .rm-btn-kakao { background: #fee500; border-color: #fee500; color: rgba(0, 0, 0, .85); }
 .rm-btn-kakao:hover { background: #f5dc00; border-color: #f5dc00; color: #000; }
+
+/* 둘러보기 세 칸: 휴대폰에서는 가로로 나란히 작게 */
+.rm-filter-note { align-self: end; }
+@media (max-width: 767px) {
+  .rm-source-switch { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .rm-source-switch a { grid-template-columns: 1fr; padding: 8px 10px; text-align: center; }
+  .rm-source-switch .rm-source-name { font-size: 13px; }
+  .rm-source-switch .rm-source-total { font-size: 18px; grid-column: auto; grid-row: auto; margin-top: 2px; }
+}

@@ -1,11 +1,11 @@
 {% extends "base.html" %}
 {% from "_macros.html" import recipe_grid, rank_card, mix_card, empty with context %}
-{% block title %}{% if filters.source == 'public' %}공공 레시피 {{ '{:,}'.format(totals.public) }}개 · 영양 정보까지 · {{ SERVICE_NAME }}{% else %}{{ SERVICE_NAME }} · {{ SERVICE_TAGLINE }}, 만들어 본 사람들이 고른 레시피{% endif %}{% endblock %}
+{% block title %}{% if request.endpoint == 'main.browse' and filters.source != 'public' %}레시피 둘러보기 · {{ SERVICE_NAME }}{% elif filters.source == 'public' %}공공 레시피 {{ '{:,}'.format(totals.public) }}개 · 영양 정보까지 · {{ SERVICE_NAME }}{% else %}{{ SERVICE_NAME }} · {{ SERVICE_TAGLINE }}, 만들어 본 사람들이 고른 레시피{% endif %}{% endblock %}
 {% block description %}{% if filters.source == 'public' %}식품의약품안전처 레시피 {{ '{:,}'.format(totals.public) }}개를 재료·영양 정보와 함께 보고, 내 레시피와 AI로 합쳐 보세요.{% else %}{{ super() }}{% endif %}{% endblock %}
 {% block robots %}{% if filtered %}<meta name="robots" content="noindex, follow">{% endif %}{% endblock %}
 
 {% block content %}
-{% if not filtered and page.page == 1 and filters.source == 'community' %}
+{% if landing %}
 {# 첫 화면: ① 무엇을 하는 곳인지 + 할 일 하나(섞어 보기) ② 오늘의 추천 조합(예상 궁합) ③ 이번 주 인기 ④ 인기 믹스 #}
 <section class="rm-hero rm-hero-front" aria-labelledby="hero-title">
   <div>
@@ -87,15 +87,19 @@
       <h2 id="rank-title">이번 주 인기 레시피</h2>
       <p>최근 7일 동안 ‘만들어 봤어요’ 후기가 많은 순서예요. 후기 수가 같으면 별점, 좋아요 순으로 정해요.</p>
     </div>
-    <a class="rm-btn rm-btn-secondary" href="{{ url_with(sort='made') }}">전체 순위 보기 <span aria-hidden="true">→</span></a>
+    <div class="rm-head-actions">
+      <button type="button" class="rm-scroll-btn" data-scroll-target="rank-grid" data-dir="-1" aria-label="이전 레시피">‹</button>
+      <button type="button" class="rm-scroll-btn" data-scroll-target="rank-grid" data-dir="1" aria-label="다음 레시피">›</button>
+      <a class="rm-btn rm-btn-secondary" href="{{ url_for('main.browse', sort='made') }}">전체 순위 <span aria-hidden="true">→</span></a>
+    </div>
   </div>
-  <div class="rm-rank-grid">
+  <div class="rm-rank-grid" id="rank-grid">
     {% for r in top %}{{ rank_card(r, loop.index, reviews.get(r.id), likes.get(r.id, 0)) }}{% endfor %}
   </div>
 </section>
 {% endif %}
 
-{% if mixes and not filtered and page.page == 1 and filters.source == 'community' %}
+{% if mixes and landing %}
 <section class="rm-mixes" aria-labelledby="mixes-title">
   <div class="rm-rank-head">
     <div>
@@ -103,23 +107,39 @@
       <h2 id="mixes-title">인기 믹스 레시피</h2>
       <p>‘만들어 봤어요’ 후기와 좋아요가 많은 순서예요. 아직 후기가 적으면 새로 나온 믹스를 보여 줘요.</p>
     </div>
-    <a class="rm-btn rm-btn-secondary" href="{{ url_with(origin='ai', sort='made') }}">AI 레시피 더 보기 <span aria-hidden="true">→</span></a>
+    <div class="rm-head-actions">
+      <button type="button" class="rm-scroll-btn" data-scroll-target="mix-grid" data-dir="-1" aria-label="이전 믹스">‹</button>
+      <button type="button" class="rm-scroll-btn" data-scroll-target="mix-grid" data-dir="1" aria-label="다음 믹스">›</button>
+      <a class="rm-btn rm-btn-secondary" href="{{ url_for('main.browse', origin='ai', sort='made') }}">AI 레시피 전체 <span aria-hidden="true">→</span></a>
+    </div>
   </div>
-  {# 휴대폰에서는 3개만 보이고 '더 보기'로 펼친다 (아래 둘러보기까지 스크롤이 너무 길어지지 않게) #}
-  <div class="rm-mix-grid" id="mix-grid" data-collapse>
+  <div class="rm-mix-grid" id="mix-grid">
     {% for r in mixes %}{{ mix_card(r, reviews.get(r.id), likes.get(r.id, 0)) }}{% endfor %}
   </div>
-  {% if mixes|length > 3 %}
-  <button type="button" class="rm-btn rm-btn-secondary rm-more-btn" data-more="mix-grid" aria-controls="mix-grid" aria-expanded="false" hidden
-          data-label-more="AI 믹스 {{ mixes|length - 3 }}개 더 보기" data-label-less="접기">AI 믹스 {{ mixes|length - 3 }}개 더 보기</button>
-  {% endif %}
-  <a class="rm-mobile-all" href="{{ url_with(origin='ai', sort='made') }}">AI 레시피 전체 보기 →</a>
 </section>
 {% endif %}
 
+{% if landing %}
+{# 휴대폰 첫 화면은 여기서 끝: 긴 레시피 목록 대신 둘러보기 페이지로 가는 길 (PC 는 아래 목록이 그대로 보임) #}
+<section class="rm-home-more" aria-labelledby="home-more-title">
+  <h2 id="home-more-title">더 많은 레시피 찾기</h2>
+  <form class="rm-searchbar" method="get" action="{{ url_for('main.browse') }}" role="search">
+    <input class="form-control" type="search" name="q" maxlength="40" aria-label="레시피 검색" placeholder="요리 이름이나 재료로 검색">
+    <button class="rm-btn rm-btn-secondary">검색</button>
+  </form>
+  <div class="rm-category-list" aria-label="요리 종류">
+    {% for c in categories %}<a class="rm-pill-btn" href="{{ url_for('main.browse', category=c) }}">{{ c }}</a>{% endfor %}
+  </div>
+  <a class="rm-btn rm-btn-wide" href="{{ url_for('main.browse') }}">회원 레시피 {{ '{:,}'.format(totals.community) }}개 둘러보기 →</a>
+  <a class="rm-btn rm-btn-secondary rm-btn-wide" href="{{ url_for('main.index', source='public') }}">공공 레시피 {{ '{:,}'.format(totals.public) }}개 보기 →</a>
+</section>
+{% endif %}
+
+<div class="rm-browse{{ ' is-home' if landing }}">
+
 <div class="rm-section-top">
-  <h2>레시피 둘러보기</h2>
-  <form class="rm-searchbar" method="get" action="{{ url_for('main.index') }}" role="search">
+  {% if landing %}<h2>레시피 둘러보기</h2>{% else %}<h1 class="rm-browse-title">{{ '공공 레시피' if filters.source == 'public' else '레시피 둘러보기' }}</h1>{% endif %}
+  <form class="rm-searchbar" method="get" action="{{ url_for(request.endpoint) }}" role="search">
     {% for key in ('source', 'category', 'time', 'origin', 'sort') %}{% if request.args.get(key) %}<input type="hidden" name="{{ key }}" value="{{ request.args.get(key) }}">{% endif %}{% endfor %}
     <input class="form-control" type="search" name="q" value="{{ filters.q }}" maxlength="40" aria-label="레시피 검색" placeholder="요리 이름이나 재료로 검색">
     <button class="rm-btn rm-btn-secondary">검색</button>
@@ -143,7 +163,7 @@
       <a class="rm-pill-btn" href="{{ url_with(category=c) }}" aria-pressed="{{ 'true' if filters.category == c else 'false' }}">{{ c }}</a>
     {% endfor %}
   </div>
-  <form class="rm-filter-selects" method="get" action="{{ url_for('main.index') }}" data-autosubmit>
+  <form class="rm-filter-selects" method="get" action="{{ url_for(request.endpoint) }}" data-autosubmit>
     {% for key in ('q', 'source', 'category', 'sort') %}{% if request.args.get(key) %}<input type="hidden" name="{{ key }}" value="{{ request.args.get(key) }}">{% endif %}{% endfor %}
     {% if filters.source == 'community' %}
     <div>
@@ -162,7 +182,7 @@
     <p class="rm-small rm-muted mb-0">식품안전나라 ‘조리식품의 레시피 DB’에서 가져온 레시피예요. 원본에 조리 시간이 없어 시간 조건은 쓸 수 없어요. AI 레시피 믹스와 보유 재료 추천에도 쓸 수 있어요.</p>
     {% endif %}
     <noscript><button class="rm-btn rm-btn-secondary">적용</button></noscript>
-    {% if filtered %}<a class="rm-btn rm-btn-quiet" href="{{ url_for('main.index', source=filters.source if filters.source == 'public' else None, sort=filters.sort if filters.sort != 'latest' else None) }}">검색·필터 초기화</a>{% endif %}
+    {% if filtered %}<a class="rm-btn rm-btn-quiet" href="{{ url_for(request.endpoint, source=filters.source if filters.source == 'public' else None, sort=filters.sort if filters.sort != 'latest' else None) }}">검색·필터 초기화</a>{% endif %}
   </form>
 </div>
 
@@ -186,7 +206,7 @@
   {% if filters.source == 'public' and not filtered %}
     {{ empty("아직 가져온 공공 레시피가 없어요.", "관리자가 식품안전나라 인증키를 설정하면 서버를 켤 때 자동으로 가져와요.") }}
   {% elif filtered %}
-    {{ empty("조건에 맞는 레시피가 없어요.", "검색어나 요리 종류·조리 시간 조건을 바꿔 보세요.", url_for('main.index'), "검색·필터 초기화") }}
+    {{ empty("조건에 맞는 레시피가 없어요.", "검색어나 요리 종류·조리 시간 조건을 바꿔 보세요.", url_for(request.endpoint), "검색·필터 초기화") }}
   {% else %}
     {{ empty("아직 등록된 레시피가 없어요.", "자주 해 먹는 요리부터 올려 보세요. 다른 사람이 AI 믹스 재료로 쓸 수 있어요.", url_for('recipes.new'), "첫 레시피 등록하기") }}
   {% endif %}
@@ -199,7 +219,7 @@
     <a class="rm-btn rm-btn-secondary" href="{{ url_with(page=page.prev_num) }}">이전</a>
   {% endif %}
   {# 페이지 번호를 입력해 바로 이동 (공공 레시피는 90쪽이 넘어서 이전·다음만으로는 힘들다) #}
-  <form class="rm-page-jump" method="get" action="{{ url_for('main.index') }}">
+  <form class="rm-page-jump" method="get" action="{{ url_for(request.endpoint) }}">
     {% for key, values in request.args.lists() if key != 'page' %}{% for v in values %}<input type="hidden" name="{{ key }}" value="{{ v }}">{% endfor %}{% endfor %}
     <label class="rm-sr-only" for="page-jump">이동할 페이지 (1~{{ page.pages }})</label>
     <input id="page-jump" class="form-control" type="number" name="page" min="1" max="{{ page.pages }}" value="{{ page.page }}" inputmode="numeric" required>
@@ -212,4 +232,5 @@
   {% endif %}
 </nav>
 {% endif %}
+</div>
 {% endblock %}

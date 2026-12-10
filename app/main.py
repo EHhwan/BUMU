@@ -103,6 +103,17 @@ def _count(stmt):
 
 @bp.route("/")
 def index():
+    """첫 화면: 추천 조합·이번 주 인기·인기 믹스 + (PC 에서는) 레시피 목록. 검색·필터를 걸면 목록 화면이 된다."""
+    return _listing(home=True)
+
+
+@bp.route("/recipes")
+def browse():
+    """레시피 둘러보기: 첫 화면의 추천·인기 영역 없이 목록만 (휴대폰 첫 화면이 너무 길어서 목록을 따로 뺐다)"""
+    return _listing(home=False)
+
+
+def _listing(home):
     q = request.args.get("q", "").strip()[:40]
     category = request.args.get("category", "전체")
     if category not in CATEGORIES:
@@ -151,15 +162,15 @@ def index():
     filters = {"q": q, "category": category, "time": max_time, "origin": origin, "sort": sort, "source": source}
     filtered = bool(q or category != "전체" or max_time or origin != "all")
     # 첫 화면(검색·필터 없이 처음 연 화면)에는 '이번 주 인기 레시피'를 맨 위에 보여 준다
-    front = not filtered and page.page == 1 and source == "community" and sort == "latest"
-    top = popular_this_week() if front else []
+    front = home and not filtered and page.page == 1 and source == "community" and sort == "latest"
+    top = popular_this_week(8) if front else []  # 가로로 넘기는 목록이라 8개
     # 첫 화면의 '인기 믹스 레시피' (검색·필터 없이 커뮤니티 칸 첫 페이지일 때만)
-    landing = not filtered and page.page == 1 and source == "community"
-    mixes = popular_mixes() if landing else []
+    landing = home and not filtered and page.page == 1 and source == "community"
+    mixes = popular_mixes(9) if landing else []
     combos = front_combos() if landing else []
     return render_template("index.html", page=page, recipes=page.items, filters=filters, sources=SOURCES, totals=totals,
                            categories=CATEGORIES, time_filters=TIME_FILTERS, origin_filters=ORIGIN_FILTERS, sorts=SORTS,
-                           filtered=filtered, front=front, top=top, mixes=mixes, combos=combos,
+                           filtered=filtered, front=front, top=top, mixes=mixes, combos=combos, landing=landing,
                            **card_context(list(page.items) + list(top) + list(mixes)))
 
 

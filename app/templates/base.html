@@ -41,8 +41,8 @@
   <nav class="rm-nav" aria-label="주 메뉴">
     <a href="{{ url_for('main.index') }}" class="rm-brand"><svg class="rm-brand-mark" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13" cy="18" r="9"/><path d="M20 11.5 29 4"/><path d="M8.5 16.5a5 5 0 0 1 4-3.5"/></svg>{{ SERVICE_NAME }}</a>
     <div class="rm-navlinks">
-      <a class="rm-navlink {{ 'active' if nav in ('main.index', 'recipes.detail') }}" href="{{ url_for('main.index') }}"
-         {{ 'aria-current=page' if nav == 'main.index' }}>레시피 둘러보기</a>
+      <a class="rm-navlink {{ 'active' if nav in ('main.browse', 'recipes.detail') }}" href="{{ url_for('main.browse') }}"
+         {{ 'aria-current=page' if nav == 'main.browse' }}>레시피 둘러보기</a>
       <a class="rm-navlink {{ 'active' if nav.startswith('mix.') or nav == 'recipes.compare' }}" href="{{ url_for('mix.index') }}"
          {{ 'aria-current=page' if nav == 'mix.index' }}>AI 레시피 믹스</a>
       <a class="rm-navlink {{ 'active' if nav.startswith('pantry.') }}" href="{{ url_for('pantry.index') }}"
@@ -84,7 +84,7 @@
         <li><a href="{{ url_for('pantry.index') }}" {{ 'aria-current=page' if nav.startswith('pantry.') }}>
           <span class="rm-drawer-ico rm-drawer-ico-pantry" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="5" y="2.5" width="14" height="19" rx="2.5"/><path d="M5 10h14M8.5 6v1.5M8.5 13v3"/></svg></span>
           <span><strong>보유 재료 추천</strong><small>냉장고 재료로 만들 수 있는 요리</small></span></a></li>
-        <li><a href="{{ url_for('main.index') }}" {{ 'aria-current=page' if nav in ('main.index', 'recipes.detail') and request.args.get('source') != 'public' }}>
+        <li><a href="{{ url_for('main.browse') }}" {{ 'aria-current=page' if nav == 'main.browse' and request.args.get('source') != 'public' }}>
           <span class="rm-drawer-ico rm-drawer-ico-browse" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 5h16M4 12h16M4 19h10"/></svg></span>
           <span><strong>레시피 둘러보기</strong><small>회원 레시피와 AI 믹스 레시피</small></span></a></li>
         <li><a href="{{ url_for('main.index', source='public') }}" {{ 'aria-current=page' if nav == 'main.index' and request.args.get('source') == 'public' }}>
@@ -136,7 +136,7 @@
     <div>
       <h2>기능</h2>
       <ul>
-        <li><a href="{{ url_for('main.index') }}">레시피 둘러보기</a></li>
+        <li><a href="{{ url_for('main.browse') }}">레시피 둘러보기</a></li>
         <li><a href="{{ url_for('mix.index') }}">AI 레시피 믹스</a></li>
         <li><a href="{{ url_for('pantry.index') }}">보유 재료 추천</a></li>
       </ul>
@@ -152,7 +152,7 @@
 </footer>
 {# 휴대폰 아래 메뉴 (767px 이하에서만 보임, 위 메뉴 대신) #}
 <nav class="rm-tabbar" aria-label="아래 메뉴">
-  <a href="{{ url_for('main.index') }}" {{ 'aria-current=page' if nav in ('main.index', 'recipes.detail') }}>
+  <a href="{{ url_for('main.index') }}" {{ 'aria-current=page' if nav == 'main.index' }}>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 10.5 12 4l8.5 6.5V20a1 1 0 0 1-1 1H15v-6H9v6H4.5a1 1 0 0 1-1-1z"/></svg>홈</a>
   <a href="{{ url_for('mix.index') }}" {{ 'aria-current=page' if nav.startswith('mix.') or nav == 'recipes.compare' }}>
     <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13" cy="18" r="9"/><path d="M20 11.5 29 4"/><path d="M8.5 16.5a5 5 0 0 1 4-3.5"/></svg>믹스</a>

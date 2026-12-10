@@ -189,3 +189,33 @@ def test_mobile_drawer_menu(client, make_user):
     drawer = client.get("/pantry").get_data(as_text=True).split('id="rm-drawer"')[1].split('<main')[0]
     assert "요리왕" in drawer and "로그아웃" in drawer and "레시피 등록" in drawer
     assert re.search(r'href="/pantry"\s+aria-current=page', drawer)
+
+
+
+# ---------- 레시피 둘러보기 페이지 (/recipes) ----------
+def test_browse_page_lists_without_home_sections(app, client, make_user, make_recipe):
+    a = make_user()
+    make_recipe(a, "김치볶음밥")
+    make_recipe(a, "토마토 파스타", category="면")
+    home = client.get("/").get_data(as_text=True)
+    assert "오늘의 추천 조합" in home and 'class="rm-home-more"' in home and 'href="/recipes"' in home
+    assert 'class="rm-browse is-home"' in home  # 휴대폰에서는 CSS 로 목록을 숨김
+    page = client.get("/recipes").get_data(as_text=True)
+    assert "<h1 class=\"rm-browse-title\">레시피 둘러보기</h1>" in page and "<title>레시피 둘러보기 · 버무</title>" in page
+    assert "오늘의 추천 조합" not in page and "rm-rank-grid" not in page and "rm-home-more" not in page
+    assert "김치볶음밥" in page and "토마토 파스타" in page
+    assert 'rel="canonical" href="http://localhost/recipes"' in page
+    # 필터·정렬 링크와 검색은 /recipes 에 머문다
+    assert 'href="/recipes?category=' in page and 'action="/recipes"' in page
+    only_noodle = client.get("/recipes?category=면").get_data(as_text=True)
+    assert "토마토 파스타" in only_noodle and "김치볶음밥" not in only_noodle.split("<main")[1].split("rm-footer")[0]
+    # 공공 레시피 칸의 대표 주소는 예전과 같다
+    pub = client.get("/recipes?source=public").get_data(as_text=True)
+    assert 'rel="canonical" href="http://localhost/?source=public"' in pub
+    assert "/recipes</loc>" in client.get("/sitemap.xml").get_data(as_text=True)
+
+
+def test_nav_points_to_browse_page(client):
+    html = client.get("/recipes").get_data(as_text=True)
+    nav = html.split('aria-label="주 메뉴"')[1].split("</nav>")[0]
+    assert re.search(r'href="/recipes"\s+aria-current=page>레시피 둘러보기', nav)

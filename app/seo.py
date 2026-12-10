@@ -27,7 +27,7 @@ def abs_url(endpoint, **values):
 @bp.app_template_global()
 def canonical_url():
     """이 페이지의 대표 주소. 검색어·정렬·페이지 같은 조건은 빼고, 공공 레시피 칸만 구분한다."""
-    if request.endpoint == "main.index" and request.args.get("source") == "public":
+    if request.endpoint in ("main.index", "main.browse") and request.args.get("source") == "public":
         return abs_url("main.index", source="public")
     return site_url() + request.path
 
@@ -137,6 +137,7 @@ def sitemap():
         return d.date().isoformat() if d else None
 
     urls = [(abs_url("main.index"), newest(Recipe.origin != "public")),
+            (abs_url("main.browse"), newest(Recipe.origin != "public")),
             (abs_url("main.index", source="public"), newest(Recipe.origin == "public"))]
     rows = db.session.execute(db.select(Recipe.id, Recipe.updated_at).where(Recipe.is_public.is_(True))
                               .order_by(Recipe.id)).all()

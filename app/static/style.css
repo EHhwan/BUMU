@@ -919,19 +919,41 @@ body.rm-drawer-open { overflow: hidden; }
 .rm-error-search { display: flex; gap: 8px; max-width: 420px; margin: 0 auto 16px; }
 .rm-error-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-bottom: 12px; }
 
-/* ---------- 휴대폰: 인기 믹스는 작은 가로 카드 3개 + 더 보기 ---------- */
-.rm-more-btn, .rm-mobile-all { display: none; }
-@media (max-width: 575px) {
-  .rm-mixes .rm-rank-head p, .rm-mixes .rm-rank-head .rm-btn { display: none; }
-  .rm-mobile-all { display: block; margin-top: 12px; text-align: center; font-size: 14px; font-weight: 600; color: var(--rm-ink); }
-  .rm-mix-grid { gap: 10px; }
-  .rm-mix-card { flex-direction: row; align-items: stretch; }
-  .rm-mix-card .rm-rank-photo { aspect-ratio: auto; width: 112px; min-height: 96px; flex: none; }
-  .rm-mix-card .rm-mix-badge, .rm-mix-card .rm-photo-src { display: none; }
-  .rm-mix-card .rm-split-plus { width: 22px; height: 22px; font-size: 13px; }
-  .rm-mix-card .rm-rank-body { padding: 10px 12px; gap: 4px; align-content: center; min-width: 0; }
-  .rm-mix-card .rm-rank-body h3 { font-size: 16px; }
-  .rm-mix-card .rm-mix-pair { font-size: 13px; }
-  .rm-mix-grid.is-collapsed > :nth-child(n+4) { display: none; }
-  .rm-more-btn:not([hidden]) { display: flex; width: 100%; justify-content: center; margin-top: 12px; }
+
+/* ---------- 이번 주 인기·인기 믹스: 가로로 넘기기 (PC 는 ‹ › 버튼, 휴대폰은 손가락으로) ---------- */
+.rm-rank-grid, .rm-mix-grid { position: relative; display: grid; grid-auto-flow: column; grid-template-columns: none; gap: 16px;  /* relative: 숨김 글자(rm-sr-only)가 목록 밖으로 새서 페이지가 옆으로 넓어지지 않게 */
+  overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-behavior: smooth;
+  scrollbar-width: none; padding: 4px 2px 12px; }
+.rm-rank-grid::-webkit-scrollbar, .rm-mix-grid::-webkit-scrollbar { display: none; }
+.rm-rank-grid > *, .rm-mix-grid > * { scroll-snap-align: start; }
+.rm-rank-grid { grid-auto-columns: calc((100% - 4 * 16px) / 4.25); }   /* 4장 + 다음 카드가 살짝 보이게 */
+.rm-mix-grid { grid-auto-columns: calc((100% - 3 * 16px) / 3.25); }
+.rm-head-actions { display: flex; align-items: center; gap: 8px; }
+.rm-scroll-btn { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--rm-line); background: var(--rm-surface); color: var(--rm-ink);
+  display: grid; place-items: center; font-size: 20px; line-height: 1; box-shadow: var(--rm-shadow-sm); }
+.rm-scroll-btn:hover:not(:disabled) { box-shadow: var(--rm-shadow-md); }
+.rm-scroll-btn:disabled { opacity: .35; cursor: default; }
+.rm-scroll-btn[hidden] { display: none; }
+@media (max-width: 1023px) {
+  .rm-rank-grid { grid-auto-columns: calc((100% - 2 * 16px) / 2.3); }
+  .rm-mix-grid { grid-auto-columns: calc((100% - 2 * 16px) / 2.3); }
+}
+@media (max-width: 767px) {
+  .rm-rank-grid, .rm-mix-grid { gap: 12px; margin-inline: -16px; padding-inline: 16px; scroll-padding-inline: 16px; }
+  .rm-rank-grid { grid-auto-columns: 64%; }
+  .rm-mix-grid { grid-auto-columns: 78%; }
+  .rm-rank-head { flex-wrap: nowrap; margin-bottom: 12px; }
+  .rm-rank-head p { display: none; }
+  .rm-rank-head .rm-btn { min-height: 36px; padding: 6px 12px; font-size: 14px; white-space: nowrap; }
+}
+@media (hover: none), (max-width: 767px) { .rm-scroll-btn { display: none; } }  /* 터치 화면은 손가락으로 */
+@media (prefers-reduced-motion: reduce) { .rm-rank-grid, .rm-mix-grid { scroll-behavior: auto; } }
+
+/* ---------- 휴대폰 첫 화면: 목록 대신 둘러보기로 가는 길 ---------- */
+.rm-home-more { display: none; }
+@media (max-width: 767px) {
+  .rm-browse.is-home { display: none; }
+  .rm-home-more { display: grid; gap: 12px; padding: 20px 0 8px; border-top: 1px solid var(--rm-line); }
+  .rm-home-more h2 { font-size: 22px; margin: 0; }
+  .rm-home-more .rm-searchbar { max-width: none; }
 }

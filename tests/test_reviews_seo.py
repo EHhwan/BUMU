@@ -356,8 +356,8 @@ def test_robots_blocks_personal_pages_and_sitemap_scope(client, make_user, make_
     pub = make_recipe(make_user(), title="공개")
     xml = client.get("/sitemap.xml").get_data(as_text=True)
     locs = re.findall(r"<loc>([^<]+)</loc>", xml)
-    assert locs == ["http://localhost/", "http://localhost/?source=public", f"http://localhost/recipes/{pub}"]
-    assert xml.count("<lastmod>") == 2  # 첫 화면(커뮤니티 레시피가 있음) + 레시피 1개. 공공 레시피가 없으면 생략
+    assert locs == ["http://localhost/", "http://localhost/recipes", "http://localhost/?source=public", f"http://localhost/recipes/{pub}"]
+    assert xml.count("<lastmod>") == 3  # 첫 화면·둘러보기(커뮤니티 레시피가 있음) + 레시피 1개. 공공 레시피가 없으면 생략
 
 
 def test_healthz_reads_nothing_from_db_even_when_logged_in(app, client, make_user, monkeypatch):

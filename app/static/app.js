@@ -669,22 +669,20 @@ document.addEventListener('error', function (e) {
   });
 })();
 
-// 휴대폰에서 긴 목록 접기: [data-collapse] 목록은 처음 3개만 보이고 '더 보기'로 펼친다.
-// 접는 건 CSS 가 휴대폰 너비에서만 하므로, PC 에서는 버튼도 안 보이고 모두 보인다. JS 가 없으면 그냥 다 보인다.
+// 가로로 넘기는 목록의 ‹ › 버튼: 한 화면만큼 넘기고, 끝에 닿으면 버튼을 흐리게. 넘칠 게 없으면 버튼을 숨긴다
 (function () {
-  Array.prototype.forEach.call(document.querySelectorAll('[data-more]'), function (btn) {
-    var list = document.getElementById(btn.getAttribute('data-more'));
+  Array.prototype.forEach.call(document.querySelectorAll('[data-scroll-target]'), function (btn) {
+    var list = document.getElementById(btn.getAttribute('data-scroll-target'));
     if (!list) return;
-    list.classList.add('is-collapsed');
-    btn.hidden = false;
-    btn.addEventListener('click', function () {
-      var open = list.classList.toggle('is-collapsed') === false;
-      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
-      btn.textContent = open ? btn.dataset.labelLess : btn.dataset.labelMore;
-      if (!open) {  // 접으면 목록 맨 위로 돌아가서 어디 있는지 잃지 않게
-        var top = list.getBoundingClientRect().top + window.scrollY - 90;
-        if (top < window.scrollY) window.scrollTo({top: top});
-      }
-    });
+    var dir = Number(btn.getAttribute('data-dir')) || 1;
+    function update() {
+      var max = list.scrollWidth - list.clientWidth;
+      btn.hidden = max <= 4;
+      btn.disabled = dir < 0 ? list.scrollLeft <= 4 : list.scrollLeft >= max - 4;
+    }
+    btn.addEventListener('click', function () { list.scrollBy({left: dir * list.clientWidth * 0.9}); });
+    list.addEventListener('scroll', update, {passive: true});
+    window.addEventListener('resize', update);
+    update();
   });
 })();

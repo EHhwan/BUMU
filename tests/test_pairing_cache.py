@@ -1,4 +1,5 @@
 """예상 궁합(코드 계산)과 같은 조합 결과 저장"""
+import re
 from types import SimpleNamespace as N
 
 import pytest
@@ -6,7 +7,7 @@ from conftest import MIX_ANSWER, login
 
 from app import pairing
 from app.extensions import db
-from app.models import GuestAICall, MixCache
+from app.models import GuestAICall, MixCache, Recipe
 
 
 def R(i, title, category, ings):
@@ -119,3 +120,59 @@ def test_cache_key_depends_on_order_and_versions():
     assert cache_key(a, b, "목표", 2) == cache_key(a, b, " 목표 ", 2)
     assert cache_key(a, b, "목표", 2) != cache_key(b, a, "목표", 2)          # A·B 순서가 다르면 다른 결과
     assert cache_key(a, b, "목표", 2) != cache_key(N(id=1, updated_at=datetime(2026, 12, 2)), b, "목표", 2)
+
+
+# ---------- 첫 화면 '오늘의 추천 조합' · 휴대폰 아래 메뉴 ----------
+def _p(i, title, category, main=(), flavors=(), temp=None):
+    return {"id": i, "title": title, "category": category, "main": set(main), "flavors": set(flavors), "temp": temp}
+
+
+def test_recommend_prefers_cross_category_and_uses_each_recipe_once():
+    from app.pairing import GOOD, recommend
+    pool = [_p(1, "김치볶음밥", "밥·덮밥·볶음밥", {"김치", "밥"}, {"매운"}, "hot"),
+            _p(2, "참치 김치볶음밥", "밥·덮밥·볶음밥", {"김치", "밥", "참치"}, {"매운"}, "hot"),  # 1과 이름이 거의 같음
+            _p(3, "버섯 크림 리소토", "밥·덮밥·볶음밥", {"버섯", "우유", "밥"}, {"크림"}, "hot"),
+            _p(4, "제육볶음", "구이·찜·볶음", {"돼지고기", "양파"}, {"매운"}, "hot"),
+            _p(5, "초코 머핀", "간식·디저트", {"밀가루", "초콜릿"}, {"단"})]
+    picks = recommend(pool, pool, limit=3, seed=0)
+    ids = [i for a, b, _ in picks for i in (a, b)]
+    assert len(ids) == len(set(ids))  # 한 레시피는 한 번만
+    assert all(res["score"] >= GOOD for _, _, res in picks)
+    assert {1, 2} not in [{a, b} for a, b, _ in picks]  # 이름이 거의 같은 조합은 빼기
+    assert 5 not in ids  # 디저트 + 식사는 추천하지 않음
+    first = {pool[a - 1]["category"] for a in picks[0][:2]} if picks else set()
+    assert len(first) == 2  # 서로 다른 요리 종류 조합이 먼저
+    # 내 레시피(왼쪽) + 다른 레시피(오른쪽)
+    mine = recommend([pool[3]], pool[:3], limit=3, seed=0)
+    assert mine and all(a == 4 for a, _, _ in mine)
+
+
+def test_home_combos_link_to_mix_with_both_recipes(app, client, make_user, make_recipe):
+    a = make_user()
+    rice = make_recipe(a, "김치볶음밥")
+    side = make_recipe(a, "대파 달걀 볶음", category="구이·찜·볶음", ingredients=(("달걀", 2, "개"), ("대파", 1, "대"), ("김치", 50, "g")))
+    html = client.get("/").get_data(as_text=True)
+    board = html.split("오늘의 추천 조합")[1].split("</section>")[0]
+    assert f"/mix?own={rice}&amp;other={side}" in board or f"/mix?own={side}&amp;other={rice}" in board
+    assert re.search(r'rm-score-badge good"[^>]*>.*?\d+%', board, re.S)
+    # 링크를 누르면 두 레시피가 골라진 믹스 화면 (로그인 없이)
+    page = client.get(f"/mix?own={rice}&other={side}").get_data(as_text=True)
+    assert f'name="own" id="own-id" value="{rice}"' in page and f'name="other" id="other-id" value="{side}"' in page
+    # 비공개로 바뀐 레시피는 추천하지 않음
+    with app.app_context():
+        db.session.get(Recipe, side).is_public = False
+        db.session.commit()
+    assert "오늘의 추천 조합" not in client.get("/").get_data(as_text=True)
+
+
+def test_mobile_tabbar_marks_current_page(client, make_user):
+    html = client.get("/mix").get_data(as_text=True)
+    bar = html.split('class="rm-tabbar"')[1].split("</nav>")[0]
+    for label in ("홈", "믹스", "냉장고", "내 레시피"):
+        assert label in bar
+    assert re.search(r'href="/mix"\s+aria-current=page', bar)
+    assert "/login?next=/me" in bar or "/login?next=%2Fme" in bar  # 로그인 전에는 로그인 후 내 레시피로
+    make_user()
+    client.post("/login", data={"username": "cook01", "password": "password123"})
+    bar = client.get("/").get_data(as_text=True).split('class="rm-tabbar"')[1].split("</nav>")[0]
+    assert 'href="/me"' in bar and re.search(r'href="/"\s+aria-current=page', bar)

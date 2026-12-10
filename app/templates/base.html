@@ -51,7 +51,7 @@
     <div class="rm-nav-actions">
       {% if current_user.is_authenticated %}
         {% if is_admin() %}<a class="rm-btn rm-btn-quiet" href="{{ url_for('admin.dashboard') }}">관리</a>{% endif %}
-        <a class="rm-btn rm-btn-quiet" href="{{ url_for('main.mypage') }}">{{ current_user.nickname }}님의 레시피</a>
+        <a class="rm-btn rm-btn-quiet rm-nav-me" href="{{ url_for('main.mypage') }}">{{ current_user.nickname }}님의 레시피</a>
         <form method="post" action="{{ url_for('auth.logout') }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <button class="rm-btn rm-btn-secondary">로그아웃</button>
@@ -102,6 +102,17 @@
     </div>
   </div>
 </footer>
+{# 휴대폰 아래 메뉴 (767px 이하에서만 보임, 위 메뉴 대신) #}
+<nav class="rm-tabbar" aria-label="아래 메뉴">
+  <a href="{{ url_for('main.index') }}" {{ 'aria-current=page' if nav in ('main.index', 'recipes.detail') }}>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 10.5 12 4l8.5 6.5V20a1 1 0 0 1-1 1H15v-6H9v6H4.5a1 1 0 0 1-1-1z"/></svg>홈</a>
+  <a href="{{ url_for('mix.index') }}" {{ 'aria-current=page' if nav.startswith('mix.') or nav == 'recipes.compare' }}>
+    <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13" cy="18" r="9"/><path d="M20 11.5 29 4"/><path d="M8.5 16.5a5 5 0 0 1 4-3.5"/></svg>믹스</a>
+  <a href="{{ url_for('pantry.index') }}" {{ 'aria-current=page' if nav.startswith('pantry.') }}>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="2.5" width="14" height="19" rx="2.5"/><path d="M5 10h14M8.5 6v1.5M8.5 13v3"/></svg>냉장고</a>
+  <a href="{{ url_for('main.mypage') if current_user.is_authenticated else url_for('auth.login', next=url_for('main.mypage')) }}" {{ 'aria-current=page' if nav in ('main.mypage', 'recipes.new', 'recipes.edit') }}>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 3.5h11a1 1 0 0 1 1 1v16l-6.5-4-6.5 4v-16a1 1 0 0 1 1-1z"/></svg>내 레시피</a>
+</nav>
 <div id="rm-install" class="rm-install" role="region" aria-label="홈 화면에 추가" hidden>
   <img src="{{ url_for('static', filename='icons/icon-192.png') }}" alt="" width="40" height="40">
   <div class="rm-install-text">

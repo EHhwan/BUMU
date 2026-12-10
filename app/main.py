@@ -1,10 +1,15 @@
 """메인(레시피 둘러보기) · 마이페이지"""
-from flask import Blueprint, render_template, request
+import time
+from datetime import date
+
+from flask import Blueprint, current_app, render_template, request
 from flask_login import current_user, login_required
 from sqlalchemy import func, or_
+from sqlalchemy.orm import selectinload
 
 from .extensions import db
 from .models import CATEGORIES, Bookmark, Ingredient, Recipe
+from .pairing import profile, recommend
 from .services import card_context, like_count_column, popular_mixes, popular_this_week, review_order_columns
 
 bp = Blueprint("main", __name__)
@@ -50,6 +55,46 @@ def _browse_query(source, q, category, max_time, origin):
         by_ingredient = db.select(Ingredient.recipe_id).where(_squeeze(Ingredient.name).ilike(like, escape="\\"))
         stmt = stmt.where(or_(_squeeze(Recipe.title).ilike(like, escape="\\"), Recipe.id.in_(by_ingredient)))
     return stmt
+
+
+COMBO_POOL_SECONDS = 600  # 추천 조합 후보(레시피 특징)는 10분마다 새로 읽는다 (테스트에서는 매번)
+
+
+def _combo_pool():
+    """추천 조합 후보: 회원이 직접 쓴 공개 레시피(최신 80개) + 공공 레시피 일부(60개)의 특징.
+    첫 화면을 열 때마다 재료까지 읽으면 무거워서, 앱 안에 10분 동안 보관한다. AI 레시피는 이미 섞은 것이라 뺀다."""
+    store = current_app.extensions.setdefault("bumu_combo_pool", {})
+    if store.get("until", 0) > time.monotonic():
+        return store["pool"]
+    base = db.select(Recipe).options(selectinload(Recipe.ingredients)).where(Recipe.is_public.is_(True))
+    rows = (db.session.scalars(base.where(Recipe.origin == "user").order_by(Recipe.created_at.desc()).limit(80)).all()
+            + db.session.scalars(base.where(Recipe.origin == "public").order_by(Recipe.id).limit(60)).all())
+    keep = current_app.config.get("COMBO_POOL_SECONDS", 0 if current_app.testing else COMBO_POOL_SECONDS)
+    store.update(pool=[profile(r) for r in rows], until=time.monotonic() + keep)
+    return store["pool"]
+
+
+def front_combos(limit=3):
+    """첫 화면 '오늘의 추천 조합' (예상 궁합이 높은 두 레시피). 로그인했고 내 레시피가 있으면 '내 레시피 + 다른 레시피'로,
+    아니면 공개 레시피끼리. 누르면 그 두 레시피가 골라진 믹스 화면으로 간다. (AI 사용 안 함)"""
+    pool = _combo_pool()
+    seed = date.today().toordinal()
+    picks = []
+    if current_user.is_authenticated:
+        own = db.session.scalars(db.select(Recipe).options(selectinload(Recipe.ingredients))
+                                 .where(Recipe.author_id == current_user.id, Recipe.origin == "user")
+                                 .order_by(Recipe.created_at.desc()).limit(30)).all()
+        if own:
+            own_ids = {r.id for r in own}
+            picks = recommend([profile(r) for r in own], [p for p in pool if p["id"] not in own_ids], limit, seed)
+    if not picks:
+        picks = recommend(pool, pool, limit, seed)
+    ids = {i for a, b, _ in picks for i in (a, b)}
+    me = current_user.id if current_user.is_authenticated else None
+    # 보관해 둔 사이에 비공개로 바뀌거나 지워진 레시피는 빼고 보여 준다
+    visible = or_(Recipe.is_public.is_(True), Recipe.author_id == me) if me else Recipe.is_public.is_(True)
+    by_id = {r.id: r for r in db.session.scalars(db.select(Recipe).where(Recipe.id.in_(ids), visible))} if ids else {}
+    return [{"a": by_id[a], "b": by_id[b], **res} for a, b, res in picks if a in by_id and b in by_id]
 
 
 def _count(stmt):
@@ -111,9 +156,10 @@ def index():
     # 첫 화면의 '인기 믹스 레시피' (검색·필터 없이 커뮤니티 칸 첫 페이지일 때만)
     landing = not filtered and page.page == 1 and source == "community"
     mixes = popular_mixes() if landing else []
+    combos = front_combos() if landing else []
     return render_template("index.html", page=page, recipes=page.items, filters=filters, sources=SOURCES, totals=totals,
                            categories=CATEGORIES, time_filters=TIME_FILTERS, origin_filters=ORIGIN_FILTERS, sorts=SORTS,
-                           filtered=filtered, front=front, top=top, mixes=mixes,
+                           filtered=filtered, front=front, top=top, mixes=mixes, combos=combos,
                            **card_context(list(page.items) + list(top) + list(mixes)))
 
 

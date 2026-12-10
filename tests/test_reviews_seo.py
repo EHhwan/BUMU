@@ -203,7 +203,7 @@ def test_home_shows_weekly_ranking_first(app, client, make_user, make_recipe):
     assert "이번 주 인기 레시피" in html
     rank = re.findall(r'class="rm-rank-no">(\d)</span>.*?<h3><a href="/recipes/\d+">([^<]+)</a>', html, re.S)
     assert [t for _, t in rank][:2] == ["이번 주 인기", "예전 인기"]
-    assert html.index("이번 주 인기 레시피") < html.index("직접 섞어 보기")
+    assert html.index("두 레시피 섞어 보기") < html.index("이번 주 인기 레시피")  # 할 일(섞어 보기)이 맨 위
     # 검색하거나 다른 정렬·칸을 보면 순위 영역은 숨긴다
     for q in ("/?q=김치", "/?sort=made", "/?source=public"):
         assert "rm-rank-grid" not in client.get(q).get_data(as_text=True)

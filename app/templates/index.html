@@ -5,35 +5,48 @@
 {% block robots %}{% if filtered %}<meta name="robots" content="noindex, follow">{% endif %}{% endblock %}
 
 {% block content %}
-{% if front and top %}
-<section class="rm-rank" aria-labelledby="rank-title">
-  <div class="rm-rank-head">
-    <div>
-      <div class="rm-eyebrow">{{ SERVICE_NAME }} · {{ SERVICE_TAGLINE }}</div>
-      <h1 id="rank-title">이번 주 인기 레시피</h1>
-      <p>최근 7일 동안 ‘만들어 봤어요’ 후기가 많은 순서예요. 후기 수가 같으면 별점, 좋아요 순으로 정해요.</p>
-    </div>
-    <a class="rm-btn rm-btn-secondary" href="{{ url_with(sort='made') }}">전체 순위 보기 <span aria-hidden="true">→</span></a>
-  </div>
-  <div class="rm-rank-grid">
-    {% for r in top %}{{ rank_card(r, loop.index, reviews.get(r.id), likes.get(r.id, 0)) }}{% endfor %}
-  </div>
-</section>
-{% endif %}
 {% if not filtered and page.page == 1 and filters.source == 'community' %}
-<section class="rm-hero">
+{# 첫 화면: ① 무엇을 하는 곳인지 + 할 일 하나(섞어 보기) ② 오늘의 추천 조합(예상 궁합) ③ 이번 주 인기 ④ 인기 믹스 #}
+<section class="rm-hero rm-hero-front" aria-labelledby="hero-title">
   <div>
-    <div class="rm-eyebrow">직접 섞어 보기</div>
-    {% if front and top %}<h2 class="rm-hero-title">익숙한 레시피에서,<br>새로운 한 끼로.</h2>{% else %}<h1>익숙한 레시피에서,<br>새로운 한 끼로.</h1>{% endif %}
-    <p>내 요리에 다른 사람의 아이디어를 더해 보세요.<br>두 레시피의 재료와 조리법을 함께 살펴 새로운 조합을 제안합니다.</p>
+    <div class="rm-eyebrow">{{ SERVICE_NAME }} · {{ SERVICE_TAGLINE }}</div>
+    <h1 id="hero-title">두 레시피를 골라,<br>새로운 한 끼로.</h1>
+    <p>AI가 두 레시피의 재료·양념·순서를 맞춰 하나로 합치고, 무엇을 왜 바꿨는지 알려 줘요. 로그인 없이 바로 해 볼 수 있어요.</p>
     <div class="rm-actions">
-      <a class="rm-btn" href="{{ url_for('mix.index') }}">레시피 조합하기 <span aria-hidden="true">↗</span></a>
-      <a class="rm-btn rm-btn-secondary" href="{{ url_for('pantry.index') }}">보유 재료로 찾기</a>
+      <a class="rm-btn rm-btn-hero" href="{{ url_for('mix.index') }}">두 레시피 섞어 보기 <span aria-hidden="true">↗</span></a>
+      <a class="rm-btn rm-btn-secondary" href="{{ url_for('pantry.index') }}">냉장고 재료로 찾기</a>
     </div>
+    <ul class="rm-hero-facts">
+      <li><b>{{ '{:,}'.format(totals.community) }}</b>회원 레시피</li>
+      <li><a href="{{ url_for('main.index', source='public') }}"><b>{{ '{:,}'.format(totals.public) }}</b>공공 레시피</a></li>
+      <li><b>%</b>고르면 바로 보이는 예상 궁합</li>
+    </ul>
   </div>
   {% set best = mixes[0] if mixes and mixes[0].sources|length >= 2 else None %}
-  {% if best %}
-  {# 실제 인기 1위 믹스 #}
+  {% if combos %}
+  <div class="rm-combo-board">
+    <div class="rm-eyebrow">오늘의 추천 조합</div>
+    <p class="rm-small rm-muted mt-1">예상 궁합이 높은 두 레시피예요. 누르면 두 레시피가 골라진 채로 믹스 화면이 열려요.</p>
+    <ul class="rm-combo-list">
+      {% for c in combos %}
+      <li><a class="rm-combo" href="{{ url_for('mix.index', own=c.a.id, other=c.b.id) }}">
+        <span class="rm-combo-thumbs" aria-hidden="true">{% for r in (c.a, c.b) %}{% set img = recipe_image(r) %}<img src="{{ img.src }}" {% if not img.is_default %}data-fallback="{{ img.fallback }}" {% endif %}alt="" width="52" height="52" loading="lazy" decoding="async">{% endfor %}</span>
+        <span class="rm-combo-text"><strong>{{ c.a.title }}</strong><span><b aria-hidden="true">＋</b> {{ c.b.title }}</span></span>
+        <span class="rm-score-badge {{ c.level }}" title="예상 궁합 · {{ c.label }}"><span class="rm-sr-only">예상 궁합 </span>{{ c.score }}%</span>
+      </a></li>
+      {% endfor %}
+    </ul>
+    {% if best %}
+    <div class="rm-combo-best" aria-label="인기 1위 믹스">
+      <span class="rm-badge rm-badge-ai">인기 1위 믹스</span>
+      <a class="rm-combo-best-title" href="{{ url_for('recipes.detail', recipe_id=best.id) }}">{{ best.title }} →</a>
+      <span class="rm-small rm-muted">{% for s in best.sources[:2] %}{% if s.source_recipe and s.source_recipe.is_public %}<a href="{{ url_for('recipes.detail', recipe_id=s.source_recipe_id) }}">{{ s.source_title }}</a>{% else %}{{ s.source_title }}{% endif %}{% if loop.first %} + {% endif %}{% endfor %}</span>
+    </div>
+    {% endif %}
+    <a class="rm-combo-more" href="{{ url_for('mix.index') }}">다른 조합 직접 고르기 →</a>
+  </div>
+  {% elif best %}
+  {# 추천할 조합이 없을 때: 실제 인기 1위 믹스 #}
   <div class="rm-sample-board" aria-label="인기 1위 믹스">
     <div class="rm-eyebrow">인기 1위 믹스</div>
     <div class="rm-pair">
@@ -64,7 +77,25 @@
   </div>
   {% endif %}
 </section>
-{% if mixes %}
+{% endif %}
+
+{% if front and top %}
+<section class="rm-rank" aria-labelledby="rank-title">
+  <div class="rm-rank-head">
+    <div>
+      <div class="rm-eyebrow">만들어 본 사람들이 고른</div>
+      <h2 id="rank-title">이번 주 인기 레시피</h2>
+      <p>최근 7일 동안 ‘만들어 봤어요’ 후기가 많은 순서예요. 후기 수가 같으면 별점, 좋아요 순으로 정해요.</p>
+    </div>
+    <a class="rm-btn rm-btn-secondary" href="{{ url_with(sort='made') }}">전체 순위 보기 <span aria-hidden="true">→</span></a>
+  </div>
+  <div class="rm-rank-grid">
+    {% for r in top %}{{ rank_card(r, loop.index, reviews.get(r.id), likes.get(r.id, 0)) }}{% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{% if mixes and not filtered and page.page == 1 and filters.source == 'community' %}
 <section class="rm-mixes" aria-labelledby="mixes-title">
   <div class="rm-rank-head">
     <div>
@@ -77,24 +108,6 @@
   <div class="rm-mix-grid">
     {% for r in mixes %}{{ mix_card(r, reviews.get(r.id), likes.get(r.id, 0)) }}{% endfor %}
   </div>
-</section>
-{% endif %}
-<section class="rm-feature-row" aria-label="주요 기능">
-  <a class="rm-feature rm-feature-lavender" href="{{ url_for('mix.index') }}">
-    <h3>AI 레시피 믹스</h3>
-    <p>내 레시피와 다른 사람의 레시피를 골라 원하는 방향으로 합쳐요. 바뀐 재료와 이유를 함께 보여 줘요.</p>
-    <span class="rm-feature-go">조합하러 가기 →</span>
-  </a>
-  <a class="rm-feature rm-feature-peach" href="{{ url_for('pantry.index') }}">
-    <h3>보유 재료 추천</h3>
-    <p>가진 재료로 만들 수 있는 레시피를 찾고, 없는 재료는 AI가 가진 재료로 바꿔 줘요.</p>
-    <span class="rm-feature-go">재료 넣어 보기 →</span>
-  </a>
-  <a class="rm-feature rm-feature-mint" href="{{ url_for('main.index', source='public') }}">
-    <h3>공공 레시피 {{ totals.public }}개</h3>
-    <p>식품의약품안전처 레시피를 영양 정보와 함께 보고, 믹스와 재료 추천에도 쓸 수 있어요.</p>
-    <span class="rm-feature-go">공공 레시피 보기 →</span>
-  </a>
 </section>
 {% endif %}
 

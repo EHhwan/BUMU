@@ -45,7 +45,7 @@
 {% endmacro %}
 
 {% block content %}
-<div class="rm-page-heading">
+<div class="rm-page-heading rm-mix-heading">
   <div class="rm-eyebrow">AI 레시피 믹스</div>
   <h1>두 레시피를 하나의 요리로.</h1>
   <p>원본의 재료와 조리법을 비교하고, 조합 목적에 맞게 다시 구성합니다.</p>
@@ -79,16 +79,16 @@
           {{ source_card('own', '레시피 A' if guest else '내 레시피', own, own_list) }}
           {{ source_card('other', '레시피 B' if guest else '다른 사람의 레시피', other, other_list) }}
         </div>
-        <div class="rm-pair" data-pair-box data-url="{{ url_for('mix.pairing') }}" aria-live="polite">
+        <div class="rm-match" data-pair-box data-url="{{ url_for('mix.pairing') }}" aria-live="polite">
           {% if pair %}
-          <div class="rm-pair-head">
-            <span class="rm-pair-dot {{ pair.level }}" aria-hidden="true"></span>
-            <span class="rm-pair-title">예상 궁합 <b data-pair-score>{{ pair.score }}%</b> · <span data-pair-label>{{ pair.label }}</span></span>
+          <div class="rm-match-head">
+            <span class="rm-match-dot {{ pair.level }}" aria-hidden="true"></span>
+            <span class="rm-match-title">예상 궁합 <b data-pair-score>{{ pair.score }}%</b> · <span data-pair-label>{{ pair.label }}</span></span>
           </div>
-          <div class="rm-pair-meter {{ pair.level }}" aria-hidden="true"><span style="width: {{ pair.score }}%"></span></div>
-          <ul class="rm-pair-reasons" data-pair-reasons>{% for why in pair.reasons %}<li>{{ why }}</li>{% endfor %}</ul>
+          <div class="rm-match-meter {{ pair.level }}" aria-hidden="true"><span style="width: {{ pair.score }}%"></span></div>
+          <ul class="rm-match-reasons" data-pair-reasons>{% for why in pair.reasons %}<li>{{ why }}</li>{% endfor %}</ul>
           {% endif %}
-          <p class="rm-pair-note">요리 종류·겹치는 재료·맛 방향으로 어림한 예상이에요. 실제 맛은 만들어 본 사람들의 후기로 확인하세요.</p>
+          <p class="rm-match-note">요리 종류·겹치는 재료·맛 방향으로 어림한 예상이에요. 실제 맛은 만들어 본 사람들의 후기로 확인하세요.</p>
         </div>
         {% if partners %}
         <div class="rm-partners">

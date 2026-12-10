@@ -52,7 +52,7 @@ def profile(r):
     flavors = {tag for tag, keys in FLAVORS.items() if any(k in text for k in keys)}
     title = r.title.replace(" ", "")
     temp = "cold" if any(k in title for k in COLD) else ("hot" if any(k in title for k in HOT) else None)
-    return {"id": r.id, "category": r.category, "main": main, "flavors": flavors, "temp": temp}
+    return {"id": r.id, "title": r.title, "category": r.category, "main": main, "flavors": flavors, "temp": temp}
 
 
 def level_of(score):
@@ -130,3 +130,38 @@ def partners(base, pool, limit=5):
             scored.append((r, res))
     scored.sort(key=lambda x: (-x[1]["score"], x[0].id))
     return scored[:limit], {r.id: res["score"] for r, res in scored}
+
+
+def _alike(t1, t2):
+    """이름이 거의 같은 레시피 (한쪽 이름이 다른 쪽에 들어 있음): '김치볶음밥' 과 '참치 김치볶음밥' 은 섞어도 새롭지 않다"""
+    a, b = t1.replace(" ", ""), t2.replace(" ", "")
+    return a in b or b in a
+
+
+def recommend(lefts, rights, limit=3, seed=0):
+    """첫 화면 '오늘의 추천 조합': 궁합이 '잘 어울려요'(70% 이상)인 조합 중 서로 다른 요리 종류끼리를 먼저 고른다
+    (같은 종류끼리는 점수는 높아도 뻔하다). seed(날짜)에 따라 상위 후보 안에서 순서를 돌려 날마다 조금씩 바뀌게 한다.
+    lefts·rights 는 profile() 목록, 결과는 [(왼쪽 id, 오른쪽 id, 궁합 결과), ...]. 한 레시피는 한 번만 쓴다."""
+    same_pool = lefts is rights
+    cands = []
+    for i, pa in enumerate(lefts):
+        for pb in (rights[i + 1:] if same_pool else rights):
+            if pa["id"] == pb["id"] or _alike(pa["title"], pb["title"]):
+                continue
+            res = score_profiles(pa, pb)
+            if res and res["score"] >= GOOD:
+                cands.append((pa, pb, res))
+    cands.sort(key=lambda c: (c[0]["category"] == c[1]["category"], -c[2]["score"], c[0]["id"], c[1]["id"]))
+    top = cands[:limit * 6]
+    if top:
+        k = seed % len(top)
+        top = top[k:] + top[:k]
+    picked, used = [], set()
+    for pa, pb, res in top:
+        if pa["id"] in used or pb["id"] in used:
+            continue
+        picked.append((pa["id"], pb["id"], res))
+        used |= {pa["id"], pb["id"]}
+        if len(picked) == limit:
+            break
+    return picked

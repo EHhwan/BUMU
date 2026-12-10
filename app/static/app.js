@@ -253,20 +253,20 @@
   }
   function renderPair(pair) {
     if (!pairBox) return;
-    var note = $('.rm-pair-note', pairBox);
-    $$('.rm-pair-head, .rm-pair-meter, .rm-pair-reasons', pairBox).forEach(function (x) { x.remove(); });
+    var note = $('.rm-match-note', pairBox);
+    $$('.rm-match-head, .rm-match-meter, .rm-match-reasons', pairBox).forEach(function (x) { x.remove(); });
     if (!pair) return;
-    var head = el('div', 'rm-pair-head');
-    head.appendChild(el('span', 'rm-pair-dot ' + pair.level));
-    var title = el('span', 'rm-pair-title', '예상 궁합 ');
+    var head = el('div', 'rm-match-head');
+    head.appendChild(el('span', 'rm-match-dot ' + pair.level));
+    var title = el('span', 'rm-match-title', '예상 궁합 ');
     title.appendChild(el('b', '', pair.score + '%'));
     title.appendChild(document.createTextNode(' · ' + pair.label));
     head.appendChild(title);
-    var meter = el('div', 'rm-pair-meter ' + pair.level);
+    var meter = el('div', 'rm-match-meter ' + pair.level);
     var bar = el('span');
     bar.style.width = pair.score + '%';
     meter.appendChild(bar);
-    var ul = el('ul', 'rm-pair-reasons');
+    var ul = el('ul', 'rm-match-reasons');
     pair.reasons.forEach(function (why) { ul.appendChild(el('li', '', why)); });
     pairBox.insertBefore(head, note);
     pairBox.insertBefore(meter, note);
@@ -561,9 +561,12 @@
   function closedRecently() {
     try { return Date.now() - Number(localStorage.getItem(KEY) || 0) < 14 * 86400000; } catch (e) { return false; }
   }
+  // 처음 온 사람의 첫 화면을 가리지 않게, 페이지를 3번째 볼 때부터 아래 배너를 띄운다 (바닥글 버튼은 바로 보임)
+  var views = 0;
+  try { views = Number(localStorage.getItem('rm-views') || 0) + 1; localStorage.setItem('rm-views', String(views)); } catch (e) { views = 0; }
   function show() {
     buttons.forEach(function (b) { b.hidden = false; });
-    if (banner && isMobile && !closedRecently()) banner.hidden = false;
+    if (banner && isMobile && views >= 3 && !closedRecently()) banner.hidden = false;
   }
   function hide() {
     buttons.forEach(function (b) { b.hidden = true; });

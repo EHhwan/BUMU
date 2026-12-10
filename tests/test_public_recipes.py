@@ -133,8 +133,9 @@ def test_browse_separates_community_and_public(client, make_user, make_recipe, i
     uid = make_user()
     make_recipe(uid, title="내가 쓴 볶음밥")
     community = client.get("/").get_data(as_text=True)
-    # 기본 화면은 커뮤니티 레시피만: 공공 레시피 1,000여 개가 회원 레시피를 덮지 않게
-    assert "내가 쓴 볶음밥" in community and "새우 두부 계란찜" not in community
+    # 기본 목록은 커뮤니티 레시피만: 공공 레시피 1,000여 개가 회원 레시피를 덮지 않게 (위쪽 '추천 조합'에는 섞여도 됨)
+    listing = community.split("<h2>레시피 둘러보기</h2>")[1]
+    assert "내가 쓴 볶음밥" in listing and "새우 두부 계란찜" not in listing
     assert "1개" in community and "5개" in community  # 두 칸의 개수
     public = client.get("/?source=public").get_data(as_text=True)
     assert "새우 두부 계란찜" in public and "내가 쓴 볶음밥" not in public

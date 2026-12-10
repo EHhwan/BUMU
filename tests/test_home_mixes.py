@@ -69,17 +69,18 @@ def test_mix_card_shows_pair_and_badge(app, client, make_user, make_recipe):
 
 
 def test_sample_board_uses_real_top_mix_or_keeps_example(app, client, make_user, make_recipe):
+    html = client.get("/").get_data(as_text=True)
+    assert "믹스 예시" in html and "인기 1위 믹스" not in html  # 레시피가 없으면 예시 그대로
     a, kimchi, risotto, egg = setup(app, make_user, make_recipe)
     html = client.get("/").get_data(as_text=True)
-    assert "믹스 예시" in html and "인기 1위 믹스" not in html and 'id="mixes-title"' not in html  # 믹스가 없으면 예시 그대로
+    assert "오늘의 추천 조합" in html and "믹스 예시" not in html and "인기 1위 믹스" not in html
     top = make_mix(app, make_recipe, a, "대파 달걀 김치볶음밥", kimchi, egg)
     add_fans(app, top, reviews=1)
     make_mix(app, make_recipe, a, "다른 믹스", kimchi, risotto)
     html = client.get("/").get_data(as_text=True)
-    board = html.split('aria-label="인기 1위 믹스"')[1].split("</section>")[0]
+    board = html.split('aria-label="인기 1위 믹스"')[1].split("</div>")[0]
     assert "대파 달걀 김치볶음밥" in board and f'href="/recipes/{top}"' in board
     assert f'href="/recipes/{kimchi}">김치볶음밥</a>' in board and f'href="/recipes/{egg}">대파 달걀 덮밥</a>' in board
-    assert "믹스 예시" not in html
 
 
 def test_mix_section_only_on_landing(app, client, make_user, make_recipe):

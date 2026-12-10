@@ -2,7 +2,7 @@
 {% block title %}개인정보 처리방침 · {{ SERVICE_NAME }}{% endblock %}
 {% block description %}{{ SERVICE_NAME }}가 어떤 개인정보를 왜, 얼마 동안 처리하는지 안내해요.{% endblock %}
 {#- 서버 위치: 각 서비스 관리 화면에서 확인한 지역을 적는다 (비어 있으면 '해외'로 표시) -#}
-{% set REGION = {'render': '미국 (오리건)', 'neon': '', 'supabase': '', 'google': '미국'} %}
+{% set REGION = {'render': '미국 (오리건)', 'neon': '미국 (오리건, AWS us-west-2)', 'supabase': '', 'google': '미국'} %}
 {% set contact = config.CONTACT_EMAIL %}
 {% block content %}
 <article class="rm-legal">
@@ -44,7 +44,7 @@
     <li><b>회원 정보와 올린 내용</b>: 탈퇴할 때까지. 탈퇴하면 계정, 레시피, 후기·사진, 좋아요·즐겨찾기, 저장한 재료, AI 결과와 사용 기록을 <b>바로</b> 지워요. (다른 회원의 AI 믹스 레시피에 적힌 원본 레시피 이름·작성자 이름은 출처 표시로 글자만 남을 수 있어요)</li>
     <li><b>로그인 없이 체험 기록</b>: 30일 뒤 자동으로 지워요.</li>
     <li><b>문의 이메일</b>: 처리가 끝난 뒤 1년 안에 지워요.</li>
-    <li>전자적 파일은 복구할 수 없는 방법으로 지우고, 외부 저장소에 있는 후기 사진도 함께 지워요.</li>
+    <li>전자적 파일은 복구할 수 없는 방법으로 지워요{% if photo_storage %}. 외부 저장소에 있는 후기 사진도 함께 지워요{% endif %}.</li>
   </ul>
 
   <h2 id="p4">4. 제3자 제공</h2>
@@ -57,8 +57,8 @@
     <thead><tr><th>업체 (국가)</th><th>맡기는 일</th><th>이전되는 항목</th></tr></thead>
     <tbody>
       <tr><td>Render Services, Inc. ({{ REGION.render or '해외' }})</td><td>웹 서버 운영(호스팅)</td><td>서비스 이용 중 주고받는 모든 정보</td></tr>
-      <tr><td>Neon ({{ REGION.neon or '해외' }})</td><td>데이터베이스 보관</td><td>1번의 회원 정보와 올린 내용</td></tr>
-      <tr><td>Supabase, Inc. ({{ REGION.supabase or '해외' }})</td><td>후기 사진 파일 보관</td><td>후기 사진 (위치 정보 제거 후)</td></tr>
+      <tr><td>Neon ({{ REGION.neon or '해외' }})</td><td>데이터베이스 보관</td><td>1번의 회원 정보와 올린 내용{% if not photo_storage %} (후기 사진 포함){% endif %}</td></tr>
+      {% if photo_storage %}<tr><td>Supabase, Inc. ({{ REGION.supabase or '해외' }})</td><td>후기 사진 파일 보관</td><td>후기 사진 (위치 정보 제거 후)</td></tr>{% endif %}
       <tr><td>Google LLC ({{ REGION.google or '해외' }})</td><td>AI 레시피 믹스·재료 추천 (Gemini API)</td><td>고른 레시피 내용과 ‘원하는 조합’ 글, 가진 재료 목록. <b>아이디·닉네임 같은 계정 정보는 보내지 않아요.</b></td></tr>
     </tbody>
   </table>
@@ -88,7 +88,7 @@
   <p>만 14세 미만은 회원으로 가입할 수 없어요. 만 14세 미만이 가입한 사실을 알게 되면 해당 계정을 지워요.</p>
 
   <h2 id="p10">10. 개인정보 보호책임자</h2>
-  <p>개인정보 보호책임자: {{ SERVICE_NAME }} 운영자{% if contact %} · <a href="mailto:{{ contact }}">{{ contact }}</a>{% endif %}<br>
+  <p>개인정보 보호책임자: {{ config.PRIVACY_OFFICER ~ ' (' ~ SERVICE_NAME ~ ' 운영자)' if config.PRIVACY_OFFICER else SERVICE_NAME ~ ' 운영자' }}{% if contact %} · <a href="mailto:{{ contact }}">{{ contact }}</a>{% endif %}<br>
      개인정보 관련 문의·불만·피해 구제는 위 연락처로 보내 주세요.</p>
 
   <h2 id="p11">11. 권익 침해 구제</h2>

@@ -155,5 +155,6 @@ def terms():
 
 @bp.route("/privacy")
 def privacy():
-    return render_template("legal/privacy.html")
+    # 후기 사진 외부 저장소(Supabase)를 실제로 쓸 때만 위탁 업체 표에 넣는다
+    return render_template("legal/privacy.html", photo_storage=storage.enabled())
 

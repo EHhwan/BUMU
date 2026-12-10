@@ -42,6 +42,8 @@ class Config:
     NAVER_SITE_VERIFICATION = os.environ.get("NAVER_SITE_VERIFICATION", "").strip()
     # 사이트 하단에 보여 줄 문의 메일 (서비스 전용 메일). 비워 두면 문의 줄을 보여 주지 않는다
     CONTACT_EMAIL = os.environ.get("CONTACT_EMAIL", "").strip()
+    # 개인정보 처리방침의 '개인정보 보호책임자' 이름 (실명). 공개 저장소에 남지 않게 코드가 아니라 환경변수로 넣는다
+    PRIVACY_OFFICER = os.environ.get("PRIVACY_OFFICER", "").strip()
 
     # 방문 통계(/stats)를 볼 수 있는 아이디. 쉼표로 여러 개 (예: ADMIN_USERNAMES=myid)
     ADMIN_USERNAMES = {n.strip().lower() for n in os.environ.get("ADMIN_USERNAMES", "").split(",") if n.strip()}

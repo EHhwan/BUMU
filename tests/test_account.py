@@ -218,3 +218,13 @@ def test_drawer_has_settings_and_legal(client, make_user):
     login(client)
     drawer = client.get("/").get_data(as_text=True).split('id="rm-drawer"')[1].split("<main")[0]
     assert 'href="/me/settings"' in drawer and 'href="/privacy"' in drawer and 'href="/terms"' in drawer
+
+
+def test_privacy_lists_photo_storage_and_officer_only_when_set(app, client, monkeypatch):
+    html = client.get("/privacy").get_data(as_text=True)
+    assert "Supabase" not in html and "(후기 사진 포함)" in html and "AWS us-west-2" in html
+    assert "개인정보 보호책임자: 버무 운영자" in html
+    monkeypatch.setattr(storage, "enabled", lambda: True)
+    app.config["PRIVACY_OFFICER"] = "홍길동"
+    html = client.get("/privacy").get_data(as_text=True)
+    assert "Supabase, Inc." in html and "개인정보 보호책임자: 홍길동 (버무 운영자)" in html

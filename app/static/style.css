@@ -1173,3 +1173,24 @@ body.rm-drawer-open { overflow: hidden; }
 /* 등록 칸의 조리 순서: '단계 1' 이 두 줄로 꺾이지 않게 */
 .rm-form-main .rm-step-row > .d-flex { flex: none; gap: 6px; align-items: center; }
 .rm-form-main [data-step-label] { white-space: nowrap; margin: 0 4px 0 0 !important; }
+
+/* ---------- 레시피 사진: 대표 사진 + 단계별 사진 (등록·수정) ---------- */
+.rm-main-photo { display: flex; gap: 14px; align-items: flex-start; }
+.rm-main-photo img { flex: none; width: 160px; height: 120px; object-fit: cover; border-radius: var(--rm-r-md); border: 1px solid var(--rm-line); background: var(--rm-card); transition: opacity .15s; }
+.rm-main-photo-actions { display: grid; gap: 6px; justify-items: start; }
+.rm-photo-pick { position: relative; cursor: pointer; }
+.rm-photo-pick:focus-within { outline: 2px solid var(--rm-ink); outline-offset: 2px; }
+.rm-photo-remove { display: flex; gap: 6px; align-items: center; cursor: pointer; }
+.rm-step-photo { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin-top: 6px; }
+.rm-step-photo img { width: 96px; height: 72px; object-fit: cover; border-radius: var(--rm-r-sm); border: 1px solid var(--rm-line); background: var(--rm-card); }
+.rm-step-photo img[hidden], .rm-main-photo img[hidden] { display: none; }
+@media (max-width: 575px) { .rm-main-photo { flex-direction: column; } .rm-main-photo img { width: 100%; height: auto; aspect-ratio: 4 / 3; } }
+/* 등록 칸 단계 줄: 사진 칸은 글 칸 바로 아래 */
+.rm-form-main .rm-step-row { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 16px; row-gap: 6px; align-items: start; }
+.rm-form-main .rm-step-row > .rm-step-photo { grid-column: 2; margin-top: 0; }
+@media (max-width: 575px) {
+  .rm-form-main .rm-step-row { grid-template-columns: minmax(0, 1fr); }
+  .rm-form-main .rm-step-row > .rm-step-photo { grid-column: 1; }
+  .rm-main-photo img { max-width: 280px; }
+}
+.rm-action-trio .rm-btn { font-size: 13px; padding-inline: 4px; }

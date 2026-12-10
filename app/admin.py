@@ -8,7 +8,7 @@ from flask import Blueprint, abort, current_app, flash, redirect, render_templat
 from flask_login import current_user
 from sqlalchemy import func, or_
 
-from . import public_recipes, storage
+from . import public_recipes, recipe_photos, storage
 from .extensions import db
 from .models import AICall, GuestAICall, Like, Recipe, Report, Review, User, utcnow
 from .recipe_util import guess_category
@@ -135,13 +135,13 @@ def recipe_delete(recipe_id):
     r = db.session.get(Recipe, recipe_id) or abort(404)
     if r.origin == "public":
         abort(400)  # 공공 레시피는 다시 가져오면 생기므로 여기서 지우지 않는다
-    keys = list(db.session.scalars(db.select(Review.photo_key).where(Review.recipe_id == r.id, Review.photo_key.is_not(None))))
+    keys = recipe_photos.storage_keys(db.select(Recipe.id).where(Recipe.id == r.id))
     title = r.title
     db.session.delete(r)
     db.session.commit()
     for key in keys:
         storage.delete(key)
-    flash(f"‘{title}’ 레시피를 삭제했어요. (후기 {len(keys)}개의 사진도 함께 정리)", "info")
+    flash(f"‘{title}’ 레시피를 삭제했어요. (사진 {len(keys)}장도 함께 정리)", "info")
     return _back(url_for("admin.recipes"))
 
 

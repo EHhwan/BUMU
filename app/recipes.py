@@ -7,8 +7,8 @@ from flask_login import current_user, login_required
 
 from .auth import _safe_next
 from .extensions import db
-from .models import CATEGORIES, AIDraft, Bookmark, Like, Recipe, Review, ReviewPhoto
-from . import ai, events, storage
+from .models import CATEGORIES, AIDraft, Bookmark, Like, Recipe, RecipePhoto, Review, ReviewPhoto
+from . import ai, events, recipe_photos, storage
 from .photos import PhotoError, prepare_photo
 from .recipe_util import TITLE_MAX, parse_recipe_form
 from .seo import recipe_seo
@@ -26,9 +26,50 @@ def _form_from_recipe(r):
 
 
 def _recipe_dict(r):
+    photos = r.step_photos
     return {"title": r.title, "description": r.description, "category": r.category, "servings": r.servings,
             "cook_time_min": r.cook_time_min, "is_public": r.is_public, "steps": [s.content for s in r.steps],
+            "step_photo_ids": [photos[s.number].id if s.number in photos else None for s in r.steps],
             "ingredients": [{"name": i.name, "quantity": i.quantity, "unit": i.unit} for i in r.ingredients]}
+
+
+def _read_photos(form, files, errors):
+    """사진을 먼저 검사한다. 잘못된 사진이면 errors 에 이유를 더하고 None."""
+    try:
+        return recipe_photos.read_uploads(form, files)
+    except PhotoError as e:
+        errors.append(f"{e} (다른 사진은 다시 골라 주세요)")
+        return None
+
+
+def _kept_step_photo_ids(form):
+    """폼을 다시 보여 줄 때: 빈 단계를 뺀 단계 순서대로 원래 있던 사진 번호"""
+    ids = form.getlist("step_photo")
+    out = []
+    for i, text in enumerate(form.getlist("step")):
+        if text.strip():
+            v = ids[i] if i < len(ids) else ""
+            out.append(int(v) if v.strip().isdigit() else None)
+    return out
+
+
+def _save_photos(recipe, up):
+    """글 내용을 저장한 뒤 사진을 반영한다. 저장소 업로드가 실패하면 사진만 되돌리고 알려 준다 (쓴 글은 지키기)."""
+    if up is None or not (up["main"] or up["remove_main"] or up["steps"] or recipe.photos):
+        return
+    uploaded = []
+    try:
+        old_keys = recipe_photos.apply(recipe, up, uploaded)
+        db.session.commit()
+    except storage.StorageError as e:
+        db.session.rollback()
+        for key in uploaded:
+            storage.delete(key)
+        current_app.logger.warning("레시피 사진 업로드 실패: %s", e)
+        flash("레시피는 저장했지만 사진을 올리지 못했어요. 잠시 뒤 ‘수정’에서 다시 올려 주세요.", "warning")
+        return
+    for key in old_keys:  # 바꾸거나 뺀 예전 사진은 저장소에서도 지운다
+        storage.delete(key)
 
 
 def _my_draft_or_404(draft_id):
@@ -49,6 +90,7 @@ def new():
         return redirect(url_for("recipes.detail", recipe_id=draft.saved_recipe_id))
     if request.method == "POST":
         data, errors = parse_recipe_form(request.form)
+        up = _read_photos(request.form, request.files, errors)
         if errors:
             for e in errors:
                 flash(e, "danger")
@@ -63,6 +105,7 @@ def new():
             if request.form.get("imported"):  # 붙여넣기로 채운 뒤 등록까지 했는지 (데이터 쌓기)
                 events.track("recipe_import_save")
             flash("레시피를 등록했어요.", "success")
+        _save_photos(recipe, up)
         return redirect(url_for("recipes.detail", recipe_id=recipe.id))
 
     if draft:
@@ -145,12 +188,15 @@ def edit(recipe_id):
     r = own_recipe_or_403(recipe_id)
     if request.method == "POST":
         data, errors = parse_recipe_form(request.form)
+        up = _read_photos(request.form, request.files, errors)
         if errors:
             for e in errors:
                 flash(e, "danger")
+            data["step_photo_ids"] = _kept_step_photo_ids(request.form)
             return render_template("recipes/form.html", values=data, recipe=r, mode="edit", categories=CATEGORIES), 400
         apply_recipe_data(r, data)
         db.session.commit()
+        _save_photos(r, up)
         flash("수정 내용을 저장했어요.", "success")
         return redirect(url_for("recipes.detail", recipe_id=r.id))
     return render_template("recipes/form.html", values=_recipe_dict(r), recipe=r, mode="edit", categories=CATEGORIES)
@@ -161,8 +207,11 @@ def edit(recipe_id):
 def delete(recipe_id):
     r = own_recipe_or_403(recipe_id)
     title = r.title
+    keys = recipe_photos.storage_keys(db.select(Recipe.id).where(Recipe.id == r.id))
     db.session.delete(r)
     db.session.commit()
+    for key in keys:  # 외부 저장소의 레시피·후기 사진도 정리
+        storage.delete(key)
     flash(f"‘{title}’ 레시피를 삭제했어요.", "info")
     return redirect(url_for("main.mypage"))
 
@@ -293,6 +342,27 @@ def review_delete(recipe_id):
     storage.delete(key)
     flash("후기를 지웠어요.", "info")
     return redirect(url_for("recipes.detail", recipe_id=r.id) + "#reviews")
+
+
+@bp.route("/photos/<int:photo_id>.jpg")
+def recipe_photo(photo_id):
+    """작성자가 올린 레시피 사진. 볼 수 있는 레시피의 사진만."""
+    p = db.session.get(RecipePhoto, photo_id)
+    if p is None:
+        abort(404)
+    visible_recipe_or_404(p.recipe_id)
+    if p.url:  # 외부 저장소에 있는 사진은 그 주소로
+        return redirect(p.url)
+    if not p.data:
+        abort(404)
+    etag = f"rp{p.id}"  # 사진을 바꾸면 새 번호가 생기므로 번호만으로 충분하다
+    if request.if_none_match.contains(etag):
+        return "", 304
+    resp = make_response(p.data)
+    resp.mimetype = "image/jpeg"
+    resp.set_etag(etag)
+    resp.headers["Cache-Control"] = "public, max-age=604800"
+    return resp
 
 
 @bp.route("/reviews/<int:review_id>/photo.jpg")

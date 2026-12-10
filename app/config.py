@@ -27,8 +27,9 @@ class Config:
     REMEMBER_COOKIE_HTTPONLY = True
     REMEMBER_COOKIE_SAMESITE = "Lax"
 
-    # 후기 사진 업로드 크기 제한 (사진 5MB + 글자). 넘으면 413 → 안내 문구
-    MAX_CONTENT_LENGTH = 6 * 1024 * 1024
+    # 한 번에 올리는 크기 제한. 레시피는 대표 사진 + 단계별 사진을 함께 올린다 (화면에서 사진을 줄여서 보내므로 보통 장당 0.5MB 안팎).
+    # 사진 한 장은 photos.MAX_UPLOAD_MB(5MB)까지. 넘으면 413 → 안내 문구
+    MAX_CONTENT_LENGTH = 30 * 1024 * 1024
     # 후기 사진 저장소 (Supabase Storage 공개 버킷). 비워 두면 사진을 DB 에 저장한다 (개발·테스트용).
     # SUPABASE_SERVICE_KEY 는 서버 전용 비밀 키라 Render 환경변수에만 넣는다.
     SUPABASE_URL = os.environ.get("SUPABASE_URL", "").strip().rstrip("/")

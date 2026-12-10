@@ -1,11 +1,10 @@
 """계정 설정(닉네임·비밀번호 변경, 회원 탈퇴), 신고, 이용약관·개인정보 처리방침"""
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required, login_user, logout_user
-from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError
 from wtforms.validators import ValidationError
 
-from . import storage
+from . import recipe_photos, storage
 from .auth import _safe_next
 from .extensions import db
 from .forms import DeleteAccountForm, NicknameForm, PasswordChangeForm, check_nickname
@@ -86,12 +85,11 @@ def delete_account(user):
     """회원과 그 회원이 만든 모든 것을 지운다: 레시피(재료·순서·다른 사람의 후기 포함), 후기·사진, 좋아요·즐겨찾기,
     저장한 재료, AI 결과 임시 보관, AI 사용 기록. 다른 사람의 AI 믹스에 남은 원본 이름(출처 표시)은 글자로만 남는다."""
     mine = db.select(Recipe.id).where(Recipe.author_id == user.id)
-    keys = list(db.session.scalars(db.select(Review.photo_key).where(
-        or_(Review.user_id == user.id, Review.recipe_id.in_(mine)), Review.photo_key.is_not(None))))
+    keys = recipe_photos.user_storage_keys(user.id, mine)
     db.session.delete(user)  # 레시피는 ORM 이, 나머지(후기·좋아요·즐겨찾기 등)는 DB 의 ON DELETE CASCADE 가 지운다
     db.session.commit()
     for key in keys:
-        storage.delete(key)  # 외부 저장소의 후기 사진도 정리
+        storage.delete(key)  # 외부 저장소의 레시피·후기 사진도 정리
     return len(keys)
 
 

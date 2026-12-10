@@ -14,10 +14,11 @@
     {% set img = recipe_image(r, review) %}
     <figure class="rm-detail-photo">{{ recipe_photo(r, review, cls='rm-detail-img', w=1200, h=800, eager=True) }}</figure>
     <p class="rm-photo-note">
-      {% if img.kind == 'public' %}사진: 식품의약품안전처 (원본 레시피에 함께 실린 사진이에요)
+      {% if img.kind == 'author' %}사진: 작성자 {{ r.author_label }}님이 올린 사진이에요
+      {% elif img.kind == 'public' %}사진: 식품의약품안전처 (원본 레시피에 함께 실린 사진이에요)
       {% elif img.kind == 'review' %}사진: {{ img.by }}님이 ‘만들어 봤어요’ 후기로 올린 사진이에요
       {% elif img.kind == 'sources' %}아직 이 레시피로 만든 완성 사진이 없어서, 원본 두 레시피의 사진을 보여 줘요. 만들어 보셨다면 <a href="#reviews">후기로 사진을 올려 주세요</a>.
-      {% else %}아직 사진이 없어서 기본 이미지를 보여 줘요.{% if not r.is_public_data %} 만들어 보셨다면 <a href="#reviews">후기로 사진을 올려 주세요</a>.{% endif %}
+      {% else %}아직 사진이 없어서 기본 이미지를 보여 줘요.{% if is_owner %} <a href="{{ url_for('recipes.edit', recipe_id=r.id) }}">레시피 수정에서 대표 사진을 올려 보세요</a>.{% elif not r.is_public_data %} 만들어 보셨다면 <a href="#reviews">후기로 사진을 올려 주세요</a>.{% endif %}
       {% endif %}
     </p>
     <div class="rm-detail-head">
@@ -105,6 +106,7 @@
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <fieldset>
           <legend>{{ '내 후기 고치기' if my_review else '직접 만들어 보셨나요? 별점을 남겨 주세요' }}</legend>
+          {% if is_owner %}<p class="rm-small rm-muted mb-2">내 레시피에 남긴 후기는 별점 평균과 순위에 넣지 않아요. 완성 사진은 <a href="{{ url_for('recipes.edit', recipe_id=r.id) }}">레시피 수정</a>에서 대표 사진으로 올리면 목록에도 보여요.</p>{% endif %}
           <div class="rm-star-input">
             {% for i in [5, 4, 3, 2, 1] %}
             <input type="radio" id="rating-{{ i }}" name="rating" value="{{ i }}" {{ 'checked' if my_review and my_review.rating == i }} required>
@@ -113,7 +115,7 @@
           </div>
         </fieldset>
         <label class="form-label mt-3" for="review-photo">만든 요리 사진 <span class="rm-muted rm-small">(선택, JPG·PNG·WEBP, 5MB까지)</span></label>
-        <input class="form-control" type="file" id="review-photo" name="photo" accept="image/jpeg,image/png,image/webp">
+        <input class="form-control" type="file" id="review-photo" name="photo" accept="image/jpeg,image/png,image/webp" data-resize-photo>
         {% if my_review and my_review.has_photo %}
         <label class="rm-check mt-2"><input type="checkbox" name="remove_photo" value="1"> 올린 사진 지우기</label>
         {% endif %}

@@ -53,6 +53,9 @@ def mix_pair(r):
     return titles if len(titles) == 2 else None
 
 
+REAL_PHOTOS = ("author", "public", "review")  # 실제 완성 사진 (원본 반반·기본 그림이 아닌 것)
+
+
 def recipe_seo(r, review, reviews):
     """레시피 상세 페이지의 제목·설명·대표 사진·구조화 데이터"""
     pair = mix_pair(r)
@@ -70,9 +73,9 @@ def recipe_seo(r, review, reviews):
         parts.append(f"실제로 만들어 본 사람 {review['count']}명, 평균 {review['avg']}점.")
     description = _cut(" ".join(p for p in parts if p), DESC_MAX) or DEFAULT_DESCRIPTION
 
-    # 대표 사진: 공공 레시피 완성 사진 → 후기 사진 → 카테고리 기본 그림 (카드·상세와 같은 사진)
+    # 대표 사진: 작성자 사진 → 공공 레시피 완성 사진 → 후기 사진 → 카테고리 기본 그림 (카드·상세와 같은 사진)
     img = recipe_image(r, review)
-    src = img["src"] if img["kind"] in ("public", "review") else img["fallback"]  # 원본 반반 사진은 공유용으로 쓰지 않음
+    src = img["src"] if img["kind"] in REAL_PHOTOS else img["fallback"]  # 원본 반반 사진은 공유용으로 쓰지 않음
     image = src if src.startswith("http") else site_url() + src
 
     jsonld = None
@@ -98,12 +101,12 @@ def recipe_seo(r, review, reviews):
             jsonld["review"] = [{"@type": "Review", "author": {"@type": "Person", "name": v.user.nickname},
                                  "reviewRating": {"@type": "Rating", "ratingValue": v.rating, "bestRating": 5},
                                  "reviewBody": v.comment, "datePublished": v.created_at.date().isoformat()}
-                                for v in reviews[:5] if v.comment]
+                                for v in [x for x in reviews if x.user_id != r.author_id][:5] if v.comment]
             if not jsonld["review"]:
                 del jsonld["review"]
     # 링크 미리보기(og:image): 실제 완성 사진(식약처·만들어 본 사람)이 있으면 그 사진, 없으면 이름·궁합이 들어간 공유 카드
     card = abs_url("cards.card", recipe_id=r.id)
-    og = image if img["kind"] in ("public", "review") else card
+    og = image if img["kind"] in REAL_PHOTOS else card
     return {"title": title, "description": description, "image": image, "og_image": og, "card": card, "jsonld": jsonld}
 
 

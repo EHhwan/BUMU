@@ -188,11 +188,78 @@
     });
   });
 
+  // ---------- 사진 올리기: 보내기 전에 화면에서 알맞은 크기로 줄이고(휴대폰 사진 4~10MB → 0.5MB 안팎), 미리 보기 ----------
+  var PHOTO_MAX_SIDE = 1600, PHOTO_SHRINK_OVER = 1.2 * 1024 * 1024, photoBusy = 0;
+  function setFormBusy(form, on) {
+    photoBusy += on ? 1 : -1;
+    if (form) $$('button[type=submit], button:not([type])', form).forEach(function (b) { b.disabled = photoBusy > 0; });
+  }
+  function shrinkPhoto(input) {
+    var file = input.files && input.files[0];
+    if (!file || !/^image\/(jpeg|png|webp)$/.test(file.type) || !window.createImageBitmap || !window.DataTransfer) return Promise.resolve();
+    return createImageBitmap(file).then(function (bmp) {
+      var scale = Math.min(1, PHOTO_MAX_SIDE / Math.max(bmp.width, bmp.height));
+      if (scale === 1 && file.size <= PHOTO_SHRINK_OVER) return;
+      var canvas = document.createElement('canvas');
+      canvas.width = Math.round(bmp.width * scale); canvas.height = Math.round(bmp.height * scale);
+      var ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);  // 투명한 PNG 는 흰 바탕으로
+      ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+      return new Promise(function (resolve) {
+        canvas.toBlob(function (blob) {
+          if (blob && blob.size < file.size) {
+            var dt = new DataTransfer();
+            dt.items.add(new File([blob], file.name.replace(/\.\w+$/, '') + '.jpg', {type: 'image/jpeg'}));
+            input.files = dt.files;
+          }
+          resolve();
+        }, 'image/jpeg', 0.86);
+      });
+    }).catch(function () {});  // 줄이지 못하면 원본 그대로 보낸다 (서버가 다시 줄인다)
+  }
+  function resetPhotoBox(box) {
+    var img = $('[data-photo-preview]', box), clear = $('[data-photo-clear]', box), label = $('[data-photo-pick-label]', box);
+    var id = box.parentNode.querySelector('[data-step-photo-id]');
+    if (img) { img.hidden = true; img.removeAttribute('src'); }
+    if (clear) clear.hidden = true;
+    if (label) label.textContent = '+ 이 단계 사진 (선택)';
+    if (id) id.value = '';
+    $$('input[type=file]', box).forEach(function (f) { f.value = ''; });
+  }
+  document.addEventListener('change', function (e) {
+    var input = e.target.closest('input[type=file][data-resize-photo]');
+    if (!input) return;
+    var form = input.form;
+    setFormBusy(form, true);
+    shrinkPhoto(input).then(function () {
+      setFormBusy(form, false);
+      var box = input.closest('[data-photo-box]');
+      if (!box || !input.files || !input.files[0]) return;
+      var img = $('[data-photo-preview]', box), clear = $('[data-photo-clear]', box), label = $('[data-photo-pick-label]', box);
+      var remove = $('[data-photo-remove]', box);
+      if (img) { img.src = URL.createObjectURL(input.files[0]); img.hidden = false; img.style.opacity = ''; }
+      if (clear) clear.hidden = false;
+      if (label) label.textContent = '사진 바꾸기';
+      if (remove) remove.checked = false;
+    });
+  });
+  document.addEventListener('click', function (e) {
+    var clear = e.target.closest('[data-photo-clear]');
+    if (clear) resetPhotoBox(clear.closest('[data-photo-box]'));
+  });
+  document.addEventListener('change', function (e) {
+    var remove = e.target.closest('[data-photo-remove]');
+    if (!remove) return;
+    var img = $('[data-photo-preview]', remove.closest('[data-photo-box]'));
+    if (img) img.style.opacity = remove.checked ? '.3' : '';
+  });
+
   // ---------- 레시피 등록·수정: 재료·단계 줄 추가/삭제/이동 ----------
   function renumberSteps() {
     $$('#step-rows [data-step-row]').forEach(function (row, i, all) {
-      var label = $('[data-step-label]', row), area = $('textarea', row);
+      var label = $('[data-step-label]', row), area = $('textarea', row), file = $('[data-step-photo-file]', row);
       area.id = 'step-' + (i + 1);
+      if (file) file.name = 'step_photo_file_' + (i + 1);  // 사진이 단계를 따라가도록 화면 순서대로 번호
       label.htmlFor = area.id;
       label.textContent = '단계 ' + (i + 1);
       $('[data-move="-1"]', row).disabled = i === 0;
@@ -214,7 +281,8 @@
       if (remove) {
         var row = remove.closest('[data-ingredient-row], [data-step-row]');
         var siblings = row.parentNode.children.length;
-        if (siblings > 1) row.remove(); else $$('input, textarea', row).forEach(function (i) { i.value = ''; });
+        if (siblings > 1) row.remove();
+        else { $$('input, textarea', row).forEach(function (i) { i.value = ''; }); $$('[data-photo-box]', row).forEach(resetPhotoBox); }
         renumberSteps();
       }
       var move = e.target.closest('[data-move]');

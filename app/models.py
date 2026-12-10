@@ -74,6 +74,7 @@ class Recipe(db.Model):
     is_public = db.Column(db.Boolean, nullable=False, default=True)  # AI 결과는 비공개로 저장했다가 공개할 수 있다
     external_id = db.Column(db.String(40), unique=True, index=True)  # 공공 레시피의 원본 번호 (같은 레시피 중복 저장 방지)
     extra_info = db.Column(db.Text)                           # 공공 레시피의 출처·영양 정보 (JSON 문자열)
+    main_photo_url = db.Column(db.String(500))                # 작성자가 올린 대표 사진 주소 (카드 목록에서 바로 쓰려고 따로 둠)
     created_at = db.Column(db.DateTime, nullable=False, default=utcnow, index=True)
     updated_at = db.Column(db.DateTime, nullable=False, default=utcnow, onupdate=utcnow)
 
@@ -83,6 +84,8 @@ class Recipe(db.Model):
     steps = db.relationship("Step", back_populates="recipe", cascade="all, delete-orphan",
                             order_by="Step.number", passive_deletes=True)
     likes = db.relationship("Like", back_populates="recipe", cascade="all, delete-orphan", passive_deletes=True)
+    photos = db.relationship("RecipePhoto", back_populates="recipe", cascade="all, delete-orphan",
+                             order_by="RecipePhoto.step", passive_deletes=True)
     # 이 레시피가 AI 로 만들어졌다면, 재료가 된 원본 레시피들
     sources = db.relationship("RecipeSource", foreign_keys="RecipeSource.recipe_id", back_populates="recipe",
                               cascade="all, delete-orphan", order_by="RecipeSource.position", passive_deletes=True)
@@ -90,6 +93,15 @@ class Recipe(db.Model):
     @property
     def is_ai(self):
         return self.origin in self.AI_ORIGINS
+
+    @property
+    def main_photo(self):
+        return next((p for p in self.photos if p.step == 0), None)
+
+    @property
+    def step_photos(self):
+        """단계 번호 → 그 단계 사진"""
+        return {p.step: p for p in self.photos if p.step > 0}
 
     @property
     def is_public_data(self):
@@ -122,9 +134,11 @@ class Recipe(db.Model):
 
     @property
     def step_images(self):
-        """조리 순서별 사진 주소 목록 (공공 레시피만, 없는 단계는 빈 문자열)"""
+        """조리 순서별 사진 주소 목록: 작성자가 올린 단계 사진 → 공공 레시피 단계 사진 (없는 단계는 빈 문자열)"""
         imgs = self.public_info.get("step_images") or []
-        return [(imgs[i] if i < len(imgs) else "") for i in range(len(self.steps))]
+        mine = self.step_photos
+        return [mine[s.number].src if s.number in mine else (imgs[i] if i < len(imgs) else "")
+                for i, s in enumerate(self.steps)]
 
     @property
     def origin_label(self):
@@ -319,6 +333,29 @@ class Review(db.Model):
         if self.has_photo:
             return url_for("recipes.review_photo", review_id=self.id)
         return None
+
+
+class RecipePhoto(db.Model):
+    """작성자가 올린 레시피 사진: 대표 사진(step 0) 1장 + 단계별 사진(step 1~). 단계를 고치거나 순서를 바꾸면
+    step 번호를 다시 맞춘다. 배포에서는 외부 저장소(Supabase)에 올리고 주소만, 개발·테스트에서는 DB 에 JPEG 를 저장한다."""
+    __tablename__ = "recipe_photos"
+
+    id = db.Column(db.Integer, primary_key=True)
+    recipe_id = db.Column(db.Integer, db.ForeignKey("recipes.id", ondelete="CASCADE"), nullable=False, index=True)
+    step = db.Column(db.Integer, nullable=False, default=0)   # 0 = 대표 사진, 1~ = 그 단계
+    url = db.Column(db.String(500))                           # 외부 저장소 주소
+    key = db.Column(db.String(200))                           # 저장소 안의 이름 (지울 때)
+    data = db.deferred(db.Column(db.LargeBinary))             # 저장소가 없을 때 JPEG (목록에서 읽히지 않게 deferred)
+    width = db.Column(db.Integer, nullable=False, default=0)
+    height = db.Column(db.Integer, nullable=False, default=0)
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+
+    recipe = db.relationship("Recipe", back_populates="photos")
+
+    @property
+    def src(self):
+        # recipes.recipe_photo 주소 (요청 밖·스크립트에서도 쓰도록 직접 만든다)
+        return self.url or f"/recipes/photos/{self.id}.jpg"
 
 
 class ReviewPhoto(db.Model):

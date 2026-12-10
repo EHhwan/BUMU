@@ -63,29 +63,36 @@ PRIOR_MEAN = 3.5
 PRIOR_WEIGHT = 3
 
 
+def not_self_review():
+    """작성자가 자기 레시피에 쓴 후기는 '만들어 본 사람'·별점·인기 점수에 넣지 않는다 (스스로 순위를 올리지 않게)"""
+    return Review.user_id != db.select(Recipe.author_id).where(Recipe.id == Review.recipe_id).scalar_subquery()
+
+
 def review_stats(recipe_ids):
-    """레시피 id → {count: 만들어 본 사람 수, avg: 평균 별점, photo_url: 대표 사진 주소 (가장 최근 사진)}"""
+    """레시피 id → {count: 만들어 본 사람 수, avg: 평균 별점, photo_url: 대표 사진 주소 (가장 최근 사진)}
+    count·avg 에는 작성자 자신의 후기를 넣지 않는다. 후기 사진은 작성자 것도 쓴다."""
     if not recipe_ids:
         return {}
     rows = db.session.execute(
         db.select(Review.recipe_id, func.count(), func.avg(Review.rating))
-        .where(Review.recipe_id.in_(recipe_ids)).group_by(Review.recipe_id)).all()
+        .where(Review.recipe_id.in_(recipe_ids), not_self_review()).group_by(Review.recipe_id)).all()
     stats = {rid: {"count": n, "avg": round(float(avg), 1), "photo_url": None, "photo_by": None}
              for rid, n, avg in rows}
     photos = db.session.execute(
         db.select(Review.recipe_id, Review.id, Review.photo_url, User.nickname).join(User, User.id == Review.user_id)
-        .where(Review.recipe_id.in_(list(stats)), Review.has_photo.is_(True))
+        .where(Review.recipe_id.in_(recipe_ids), Review.has_photo.is_(True))
         .order_by(Review.updated_at.desc(), Review.id.desc())).all()
     for rid, review_id, url, nickname in photos:
-        if stats[rid]["photo_url"] is None:
-            stats[rid]["photo_url"] = url or url_for("recipes.review_photo", review_id=review_id)
-            stats[rid]["photo_by"] = nickname
+        s = stats.setdefault(rid, {"count": 0, "avg": None, "photo_url": None, "photo_by": None})
+        if s["photo_url"] is None:
+            s["photo_url"] = url or url_for("recipes.review_photo", review_id=review_id)
+            s["photo_by"] = nickname
     return stats
 
 
 def review_order_columns(since=None):
     """정렬에 쓰는 (후기 수, 베이즈 점수) SQL 식. since 를 주면 그 뒤에 쓴 후기만 센다."""
-    where = [Review.recipe_id == Recipe.id]
+    where = [Review.recipe_id == Recipe.id, Review.user_id != Recipe.author_id]  # 자기 후기는 빼고
     if since is not None:
         where.append(Review.created_at >= since)
     count = db.select(func.count(Review.id)).where(*where).correlate(Recipe).scalar_subquery()
@@ -247,20 +254,22 @@ def default_image(category):
     return url_for("static", filename=f"defaults/{CATEGORY_IMAGES.get(category, 'etc')}.jpg")
 
 
-PHOTO_LABELS = {"public": "식품의약품안전처", "review": "만들어 본 사람 사진", "sources": "원본 레시피 사진",
-                "default": "기본 이미지"}
+PHOTO_LABELS = {"author": "작성자 사진", "public": "식품의약품안전처", "review": "만들어 본 사람 사진",
+                "sources": "원본 레시피 사진", "default": "기본 이미지"}
 
 
 def recipe_image(r, review=None):
     """카드·상세·공유 미리보기에 쓸 대표 사진과 그 출처.
 
-    순서: 공공 레시피 완성 사진(식약처) → '만들어 봤어요' 후기 사진(가장 최근, 사용자가 올림)
+    순서: 작성자가 올린 대표 사진 → 공공 레시피 완성 사진(식약처) → '만들어 봤어요' 후기 사진(가장 최근, 사용자가 올림)
           → AI 믹스면 원본 두 레시피 사진 반반 → 카테고리 기본 그림.
     돌려주는 값: {src, fallback(안 열릴 때 바꿀 기본 그림), is_default, kind, label, by(후기 사진 올린 사람), split}
     split 은 원본 두 레시피 사진일 때만 [{src, fallback, title}, {…}]."""
     fallback = default_image(r.category)
     out = {"src": fallback, "fallback": fallback, "is_default": True, "kind": "default", "by": None, "split": None}
-    if r.public_image:
+    if r.main_photo_url:
+        out.update(src=r.main_photo_url, is_default=False, kind="author")
+    elif r.public_image:
         out.update(src=r.public_image, is_default=False, kind="public")
     elif review and review.get("photo_url"):
         out.update(src=review["photo_url"], is_default=False, kind="review", by=review.get("photo_by"))
@@ -268,7 +277,7 @@ def recipe_image(r, review=None):
         halves = []
         for s in r.sources[:2]:
             src = s.source_recipe if s.source_recipe and s.source_recipe.is_public else None
-            halves.append({"src": (src.public_image if src else "") or "", "title": s.source_title,
+            halves.append({"src": (src.main_photo_url or src.public_image if src else "") or "", "title": s.source_title,
                            "fallback": default_image(src.category if src else r.category)})
         if any(h["src"] for h in halves):  # 원본 중 하나라도 실제 사진이 있을 때만 (둘 다 없으면 기본 그림 하나)
             for h in halves:

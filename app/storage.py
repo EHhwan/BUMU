@@ -1,4 +1,4 @@
-"""후기 사진 외부 저장소 (Supabase Storage).
+"""후기·레시피 사진 외부 저장소 (Supabase Storage).
 
 Render 무료 서버는 재배포·재시작 때 서버에 저장한 파일이 사라지므로, 사진은 Supabase Storage 의 공개 버킷에 올리고
 주소만 DB 에 남긴다. 설정이 없으면 enabled() 가 False 이고, 그때는 예전처럼 DB 에 저장한다 (개발·자동 테스트용).
@@ -60,12 +60,13 @@ def _object_url(cfg, path, public=False):
     return f"{cfg['url']}/storage/v1/object/{'public/' if public else ''}{cfg['bucket']}/{quoted}"
 
 
-def upload(jpeg_bytes, name):
-    """JPEG 를 올리고 (공개 주소, 버킷 안의 경로) 를 돌려준다. 실패하면 StorageError."""
+def upload(jpeg_bytes, name, folder=FOLDER):
+    """JPEG 를 올리고 (공개 주소, 버킷 안의 경로) 를 돌려준다. 실패하면 StorageError.
+    folder: reviews(후기 사진) 또는 recipes(작성자가 올린 레시피 사진)"""
     cfg = _config()
     if cfg is None:
         raise StorageError("저장소 설정(SUPABASE_URL·SUPABASE_SERVICE_KEY)이 없어요.")
-    path = f"{FOLDER}/{name}.jpg"
+    path = f"{folder}/{name}.jpg"
     _request("POST", _object_url(cfg, path), _headers(cfg["key"], **{
         "Content-Type": "image/jpeg", "x-upsert": "true", "cache-control": "max-age=31536000"}), jpeg_bytes)
     return _object_url(cfg, path, public=True), path

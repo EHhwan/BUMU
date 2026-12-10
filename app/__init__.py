@@ -38,6 +38,8 @@ def _upgrade_schema():
             conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_recipes_external_id ON recipes (external_id)"))
         if "extra_info" not in cols:
             conn.execute(text("ALTER TABLE recipes ADD COLUMN extra_info TEXT"))
+        if "main_photo_url" not in cols:  # 작성자 대표 사진 (레시피 사진 기능)
+            conn.execute(text("ALTER TABLE recipes ADD COLUMN main_photo_url VARCHAR(500)"))
     # 관리자 '이용 정지' 칸. 기존 사용자는 모두 정지 안 됨(FALSE)으로 채워진다.
     user_cols = {c["name"] for c in inspect(db.engine).get_columns("users")}
     if "is_blocked" not in user_cols:
@@ -184,7 +186,7 @@ def create_app(overrides=None):
 
     @app.errorhandler(413)
     def too_large(_e):
-        flash("파일이 너무 커요. 사진은 5MB까지 올릴 수 있어요.", "danger")
+        flash("파일이 너무 커요. 사진은 한 장에 5MB까지, 한 번에 모두 합쳐 30MB까지 올릴 수 있어요.", "danger")
         return redirect(request.referrer or url_for("main.index"))
 
     @app.errorhandler(403)

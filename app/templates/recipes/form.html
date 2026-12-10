@@ -11,7 +11,7 @@
 </div>
 {% endmacro %}
 
-{% macro step_row(text='') %}
+{% macro step_row(text='', photo=None, n=0) %}
 <div class="rm-step-row" data-step-row>
   <div class="d-flex justify-content-between align-items-center">
     <label class="form-label mb-1" data-step-label>단계</label>
@@ -22,6 +22,15 @@
     </div>
   </div>
   <textarea class="form-control" name="step" maxlength="500" rows="2" placeholder="재료를 어떻게 조리하는지 적어 주세요.">{{ text }}</textarea>
+  <input type="hidden" name="step_photo" value="{{ photo.id if photo else '' }}" data-step-photo-id>
+  <div class="rm-step-photo" data-photo-box>
+    <img src="{{ photo.src if photo else '' }}" alt="" data-photo-preview {{ '' if photo else 'hidden' }}>
+    <label class="rm-btn rm-btn-quiet rm-btn-sm rm-photo-pick">
+      <span data-photo-pick-label>{{ '사진 바꾸기' if photo else '+ 이 단계 사진 (선택)' }}</span>
+      <input type="file" name="step_photo_file_{{ n }}" accept="image/jpeg,image/png,image/webp" class="rm-sr-only" data-step-photo-file data-resize-photo>
+    </label>
+    <button type="button" class="rm-btn rm-btn-quiet rm-btn-sm" data-photo-clear {{ '' if photo else 'hidden' }}>사진 빼기</button>
+  </div>
 </div>
 {% endmacro %}
 
@@ -68,7 +77,7 @@
     </ul>
   </div>
 </aside>
-<form method="post" class="rm-stack rm-form-main" novalidate
+<form method="post" class="rm-stack rm-form-main" novalidate enctype="multipart/form-data"
       action="{{ url_for('recipes.edit', recipe_id=recipe.id) if editing else url_for('recipes.new') }}">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   {% if draft %}<input type="hidden" name="draft" value="{{ draft.id }}">{% endif %}
@@ -85,6 +94,21 @@
       <select id="category" name="category" class="form-select">
         {% for c in categories %}<option {{ 'selected' if values.category == c }}>{{ c }}</option>{% endfor %}
       </select></div>
+    {% set main_photo = recipe.main_photo if recipe is defined and recipe else None %}
+    <div class="rm-field">
+      <span class="form-label d-block">대표 사진 <span class="rm-muted rm-small">(선택, 목록과 공유 이미지에 보여요)</span></span>
+      <div class="rm-main-photo" data-photo-box>
+        <img src="{{ main_photo.src if main_photo else '' }}" alt="" data-photo-preview {{ '' if main_photo else 'hidden' }}>
+        <div class="rm-main-photo-actions">
+          <label class="rm-btn rm-btn-secondary rm-btn-sm rm-photo-pick">
+            <span data-photo-pick-label>{{ '사진 바꾸기' if main_photo else '+ 완성 사진 올리기' }}</span>
+            <input type="file" name="photo" accept="image/jpeg,image/png,image/webp" class="rm-sr-only" data-resize-photo>
+          </label>
+          {% if main_photo %}<label class="rm-small rm-muted rm-photo-remove"><input type="checkbox" name="remove_photo" value="1" data-photo-remove> 대표 사진 빼기</label>{% endif %}
+          <p class="rm-small rm-muted mb-0">직접 만든 요리 사진이면 좋아요. JPG·PNG·WEBP, 한 장에 5MB까지 (올릴 때 알맞은 크기로 줄여요)</p>
+        </div>
+      </div>
+    </div>
     <div class="rm-field"><label class="form-label" for="description">설명</label>
       <textarea id="description" name="description" class="form-control" maxlength="1000" placeholder="맛의 특징이나 조리 팁을 적어 주세요.">{{ values.description or '' }}</textarea></div>
     <div class="rm-two rm-field">
@@ -109,8 +133,10 @@
   <div class="rm-panel">
     <h2>조리 순서</h2>
     <div id="step-rows" class="mt-3">
-      {% for s in values.steps %}{{ step_row(s) }}{% endfor %}
-      {% for _ in range([2 - values.steps|length, 1]|max) %}{{ step_row() }}{% endfor %}
+      {% set sp = {} %}{% if recipe is defined and recipe %}{% for p in recipe.photos %}{% set _ = sp.update({p.id: p}) %}{% endfor %}{% endif %}
+      {% set ids = values.step_photo_ids or [] %}
+      {% for s in values.steps %}{{ step_row(s, sp.get(ids[loop.index0]) if loop.index0 < ids|length and ids[loop.index0] else None, loop.index) }}{% endfor %}
+      {% for _ in range([2 - values.steps|length, 1]|max) %}{{ step_row(n=values.steps|length + loop.index) }}{% endfor %}
     </div>
     <button type="button" class="rm-btn rm-btn-secondary mt-3" data-add-step>+ 단계 추가</button>
   </div>

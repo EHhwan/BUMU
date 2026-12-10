@@ -13,7 +13,7 @@ from flask import Blueprint, current_app, make_response
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 from .extensions import db
-from .models import Review
+from .models import RecipePhoto, Review
 from .pairing import pair_score
 from .services import recipe_image, review_stats, visible_recipe_or_404
 
@@ -48,6 +48,12 @@ def _load(src):
             if not path.startswith(os.path.normpath(current_app.static_folder)):
                 return None
             return Image.open(path).convert("RGB")
+        m = re.fullmatch(r"/recipes/photos/(\d+)\.jpg", src)
+        if m:  # 작성자가 올린 사진 (DB 에 저장된 경우)
+            p = db.session.get(RecipePhoto, int(m.group(1)))
+            if p and p.url:
+                return _load(p.url)
+            return Image.open(io.BytesIO(p.data)).convert("RGB") if p and p.data else None
         m = re.fullmatch(r"(?:/recipes)?/reviews/(\d+)/photo\.jpg(?:\?.*)?", src)
         if m:
             v = db.session.get(Review, int(m.group(1)))
@@ -173,7 +179,7 @@ def render(r, review=None):
 
 def card_png(r):
     review = review_stats([r.id]).get(r.id)
-    key = (r.id, r.updated_at, (review or {}).get("photo_url"), (review or {}).get("count"), (review or {}).get("avg"))
+    key = (r.id, r.updated_at, r.main_photo_url, (review or {}).get("photo_url"), (review or {}).get("count"), (review or {}).get("avg"))
     cache = current_app.extensions.setdefault("bumu_cards", OrderedDict())
     if key in cache:
         cache.move_to_end(key)

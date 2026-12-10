@@ -10,7 +10,7 @@ from app.models import DailyStat, Visitor
 from conftest import login
 
 BROWSER = {"User-Agent": "Mozilla/5.0 (Linux; Android 14) Chrome/131 Mobile Safari/537.36",
-           "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"}
+           "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8", "Accept-Language": "ko-KR,ko;q=0.9"}
 
 
 @pytest.fixture
@@ -194,3 +194,21 @@ def test_healthz_is_light_and_not_counted(app, client, day, monkeypatch):
     assert r.mimetype == "text/plain" and "no-store" in r.headers["Cache-Control"]
     monkeypatch.undo()
     assert stat(app, day["d"]) is None
+
+
+def test_hidden_bots_are_not_counted(app, day):
+    """이름을 숨기거나 bot 이 들어가지 않은 수집 프로그램은 세지 않는다"""
+    html = "text/html,*/*;q=0.8"
+    for headers in (
+        {"User-Agent": "Mozilla/5.0 (compatible; Yeti/1.1; +https://naver.me/spd)", "Accept": html, "Accept-Language": "ko"},
+        {"User-Agent": "Mozilla/5.0 (compatible; Daum/4.1; +http://cs.daum.net/faq/15/4118.html)", "Accept": html, "Accept-Language": "ko"},
+        {"User-Agent": "facebookexternalhit/1.1", "Accept": html, "Accept-Language": "en"},
+        {"User-Agent": "kakaotalk-scrap/1.0", "Accept": html, "Accept-Language": "ko"},
+        {"User-Agent": BROWSER["User-Agent"], "Accept": html},  # 브라우저인 척하지만 언어 설정이 없음
+    ):
+        app.test_client().get("/", headers=headers)
+    assert stat(app, day["d"]) is None
+    # 카카오톡 앱 안 브라우저로 연 실제 사람은 센다
+    app.test_client().get("/", headers={"User-Agent": "Mozilla/5.0 (Linux; Android 14) KAKAOTALK/10.8.1", "Accept": html,
+                                        "Accept-Language": "ko-KR"})
+    assert stat(app, day["d"])["visitors"] == 1

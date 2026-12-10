@@ -22,8 +22,14 @@ bp = Blueprint("stats", __name__)
 COOKIE = "rm_vid"
 STAFF_COOKIE = "rm_staff"  # 관리자로 로그인한 적 있는 브라우저 표시. 로그아웃한 뒤에도 이 브라우저는 세지 않는다
 COOKIE_DAYS = 365
-BOT_UA = re.compile(r"bot|crawl|spider|slurp|preview|headless|python|curl|wget|monitor|uptime|render/|lighthouse",
-                    re.I)
+# 사람이 아닌 프로그램의 User-Agent. 네이버 검색 로봇(Yeti)·다음(Daum/)처럼 이름에 bot 이 없는 것도 넣는다.
+# 카카오톡·네이버 앱 안 브라우저(KAKAOTALK, NAVER(inapp))는 실제 사람이라 넣지 않는다 (미리보기 수집기만 넣음).
+BOT_UA = re.compile(
+    r"bot|crawl|spider|slurp|preview|headless|python|curl|wget|monitor|uptime|render/|lighthouse"
+    r"|yeti|daum/|daumoa|kakaotalk-scrap|externalhit|whatsapp|telegram|discord|googleother|google-inspectiontool"
+    r"|mediapartners|feedfetcher|go-http-client|java/|okhttp|axios|node-fetch|scrapy|phantomjs|selenium|puppeteer"
+    r"|playwright|httpclient|libwww|zgrab|masscan|nmap|nuclei|censys|netcraft|scanner|fetcher|validator",
+    re.I)
 SKIP_ENDPOINTS = {"stats.dashboard", "stats.offline", "static"}
 
 
@@ -64,8 +70,11 @@ def _count_visitor(vid, day):
 def _countable(response):
     # 브라우저는 화면을 열 때 Accept 에 text/html 을 보낸다. Render 상태 검사·모니터링 도구는 보통 보내지 않으므로
     # 이것으로 사람이 아닌 요청을 한 번 더 거른다 (상태 검사가 몇 초마다 / 를 열어 방문자로 잡히는 것 방지).
+    # 실제 브라우저는 항상 언어 설정(Accept-Language, 예: ko-KR)을 보낸다. 이름을 숨긴 수집 프로그램은 대부분 보내지 않으므로
+    # 이것이 없는 요청은 세지 않는다 (새 도메인·사이트맵 제출 뒤 몰려오는 로봇이 방문자로 잡히는 것 방지).
     return (request.method == "GET" and response.status_code == 200 and response.mimetype == "text/html"
             and "text/html" in request.headers.get("Accept", "")
+            and bool(request.headers.get("Accept-Language", "").strip())
             and request.endpoint not in SKIP_ENDPOINTS and not BOT_UA.search(request.user_agent.string or ""))
 
 

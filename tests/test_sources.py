@@ -18,7 +18,7 @@ def fixed_day(monkeypatch):
 
 
 def visit(client, path="/", ref=None):
-    headers = {"User-Agent": UA, "Accept": HTML}
+    headers = {"User-Agent": UA, "Accept": HTML, "Accept-Language": "ko-KR,ko;q=0.9"}
     if ref:
         headers["Referer"] = ref
     return client.get(path, headers=headers)

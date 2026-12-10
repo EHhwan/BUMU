@@ -635,3 +635,36 @@ document.addEventListener('error', function (e) {
     img.hidden = true;
   }
 }, true);
+
+// 휴대폰 전체 메뉴 (☰): 열고 닫기, Esc·바깥 누르면 닫기, 닫으면 ☰ 버튼으로 포커스 되돌리기
+(function () {
+  var drawer = document.getElementById('rm-drawer');
+  var openBtn = document.querySelector('[data-drawer-open]');
+  if (!drawer || !openBtn) return;
+  function open() {
+    drawer.hidden = false;
+    openBtn.setAttribute('aria-expanded', 'true');
+    document.body.classList.add('rm-drawer-open');
+    requestAnimationFrame(function () { drawer.classList.add('is-open'); });
+    var first = drawer.querySelector('.rm-drawer-main a');
+    if (first) first.focus({preventScroll: true});
+  }
+  function close() {
+    drawer.classList.remove('is-open');
+    openBtn.setAttribute('aria-expanded', 'false');
+    document.body.classList.remove('rm-drawer-open');
+    setTimeout(function () { drawer.hidden = true; }, 180);
+    openBtn.focus({preventScroll: true});
+  }
+  openBtn.addEventListener('click', open);
+  drawer.addEventListener('click', function (e) {
+    if (e.target.closest('[data-drawer-close]')) close();
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && !drawer.hidden) close();
+  });
+  // 화면이 넓어지면(가로 돌리기 등) 열린 메뉴를 닫는다
+  window.addEventListener('resize', function () {
+    if (!drawer.hidden && window.innerWidth > 767) close();
+  });
+})();

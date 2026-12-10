@@ -176,3 +176,16 @@ def test_mobile_tabbar_marks_current_page(client, make_user):
     client.post("/login", data={"username": "cook01", "password": "password123"})
     bar = client.get("/").get_data(as_text=True).split('class="rm-tabbar"')[1].split("</nav>")[0]
     assert 'href="/me"' in bar and re.search(r'href="/"\s+aria-current=page', bar)
+
+
+def test_mobile_drawer_menu(client, make_user):
+    html = client.get("/").get_data(as_text=True)
+    assert 'data-drawer-open' in html and 'aria-controls="rm-drawer"' in html
+    drawer = html.split('id="rm-drawer"')[1].split('<main')[0]
+    assert "AI 레시피 믹스" in drawer and "보유 재료 추천" in drawer and "공공 레시피" in drawer
+    assert "로그인" in drawer and "회원가입" in drawer and "로그아웃" not in drawer
+    make_user()
+    client.post("/login", data={"username": "cook01", "password": "password123"})
+    drawer = client.get("/pantry").get_data(as_text=True).split('id="rm-drawer"')[1].split('<main')[0]
+    assert "요리왕" in drawer and "로그아웃" in drawer and "레시피 등록" in drawer
+    assert re.search(r'href="/pantry"\s+aria-current=page', drawer)

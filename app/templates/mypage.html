@@ -8,7 +8,7 @@
     <div>
       <div class="rm-eyebrow">내 레시피</div>
       <h1>{{ current_user.nickname }}의 레시피</h1>
-      <p class="rm-small rm-muted mt-2">@{{ current_user.username }} · {{ current_user.created_at|kst }} 가입</p>
+      <p class="rm-small rm-muted mt-2">{{ '@' ~ current_user.username if current_user.has_password else '카카오로 가입' }} · {{ current_user.created_at|kst }} 가입</p>
     </div>
     <div class="d-flex gap-2 flex-wrap">
       <a class="rm-btn rm-btn-secondary" href="{{ url_for('main.cook', user_id=current_user.id) }}">내 공개 페이지</a>

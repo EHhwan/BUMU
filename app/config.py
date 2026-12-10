@@ -47,6 +47,9 @@ class Config:
     PRIVACY_OFFICER = os.environ.get("PRIVACY_OFFICER", "").strip()
     # 카카오톡 공유용 JavaScript 키 (developers.kakao.com → 앱 키). 웹에 공개되는 키이고, 등록한 도메인에서만 동작한다
     KAKAO_JS_KEY = os.environ.get("KAKAO_JS_KEY", "").strip()
+    # 카카오 로그인: 같은 카카오 앱의 REST API 키 (없으면 카카오 로그인 버튼을 숨긴다). Client Secret 은 켠 경우만
+    KAKAO_REST_KEY = os.environ.get("KAKAO_REST_KEY", "").strip()
+    KAKAO_CLIENT_SECRET = os.environ.get("KAKAO_CLIENT_SECRET", "").strip()
 
     # 방문 통계(/stats)를 볼 수 있는 아이디. 쉼표로 여러 개 (예: ADMIN_USERNAMES=myid)
     ADMIN_USERNAMES = {n.strip().lower() for n in os.environ.get("ADMIN_USERNAMES", "").split(",") if n.strip()}

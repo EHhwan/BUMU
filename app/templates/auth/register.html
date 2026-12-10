@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import field with context %}
+{% from "_macros.html" import field, kakao_button with context %}
 {% block title %}회원가입 · {{ SERVICE_NAME }}{% endblock %}
 
 {% block content %}
@@ -8,6 +8,7 @@
   <h1>회원가입</h1>
   <p class="rm-muted">가입하면 레시피를 올리고 AI로 조합해 볼 수 있어요.</p>
   <form method="post" class="rm-panel" novalidate>
+    {{ kakao_button("카카오로 3초 만에 시작하기", request.args.get('next')) }}
     {{ form.hidden_tag() }}
     {{ field(form.username, help="영어 소문자·숫자·_(밑줄) 4~20자. 로그인할 때 써요.", autocomplete="username", maxlength=20) }}
     {{ field(form.nickname, help="레시피 작성자로 보이는 이름이에요. (2~12자)", maxlength=12) }}

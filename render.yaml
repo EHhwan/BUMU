@@ -36,6 +36,10 @@ services:
         sync: false               # 개인정보 처리방침의 개인정보 보호책임자 이름 (실명)
       - key: KAKAO_JS_KEY
         sync: false               # 카카오톡 공유: developers.kakao.com 앱의 JavaScript 키 (Web 플랫폼에 사이트 도메인 등록)
+      - key: KAKAO_REST_KEY
+        sync: false               # 카카오 로그인: 같은 앱의 REST API 키 (Redirect URI 에 https://사이트/auth/kakao/callback 등록)
+      - key: KAKAO_CLIENT_SECRET
+        sync: false               # 카카오 로그인 보안의 Client Secret 을 켰을 때만 (선택)
       - key: SITE_URL
         sync: false               # 사이트 주소 (예: https://내서비스.onrender.com). 검색·공유 미리보기용 전체 주소에 쓴다
       - key: GOOGLE_SITE_VERIFICATION

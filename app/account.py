@@ -7,8 +7,8 @@ from wtforms.validators import ValidationError
 from . import recipe_photos, storage
 from .auth import _safe_next
 from .extensions import db
-from .forms import DeleteAccountForm, NicknameForm, PasswordChangeForm, check_nickname
-from .models import Recipe, Report, Review
+from .forms import DeleteAccountForm, NicknameForm, PasswordChangeForm, SetPasswordForm, check_nickname
+from .models import Recipe, Report, Review, SocialAccount
 from .services import visible_recipe_or_404
 from .stats import is_admin
 
@@ -16,15 +16,21 @@ bp = Blueprint("account", __name__)
 
 
 # ---------- 계정 설정 ----------
+def _pw_form():
+    """비밀번호가 있으면 '바꾸기', 카카오로 가입해 없으면 '만들기'"""
+    return PasswordChangeForm(prefix="pw") if current_user.has_password else SetPasswordForm(prefix="pw")
+
+
 def _forms():
     # 세 폼에 같은 이름(password)이 있어서 prefix 로 구분한다
-    return (NicknameForm(prefix="nick", nickname=current_user.nickname), PasswordChangeForm(prefix="pw"),
-            DeleteAccountForm(prefix="del"))
+    return (NicknameForm(prefix="nick", nickname=current_user.nickname), _pw_form(), DeleteAccountForm(prefix="del"))
 
 
 def _render(status=200, **override):
+    from .kakao_login import enabled as kakao_enabled
     nick, pw, dele = _forms()
-    forms = {"nick_form": nick, "pw_form": pw, "del_form": dele}
+    kakao = db.session.scalar(db.select(SocialAccount).filter_by(user_id=current_user.id, provider="kakao"))
+    forms = {"nick_form": nick, "pw_form": pw, "del_form": dele, "kakao": kakao, "kakao_enabled": kakao_enabled()}
     forms.update(override)
     return render_template("account/settings.html", **forms), status
 
@@ -64,8 +70,9 @@ def change_nickname():
 @bp.post("/me/settings/password")
 @login_required
 def change_password():
-    form = PasswordChangeForm(prefix="pw")
-    if form.validate_on_submit():
+    form = _pw_form()
+    first = not current_user.has_password
+    if form.validate_on_submit() and not first:
         if not current_user.check_password(form.current.data):
             form.current.errors = ["지금 비밀번호가 맞지 않아요."]
         elif form.password.data == form.current.data:
@@ -74,7 +81,12 @@ def change_password():
         return _render(400, pw_form=form)
     user = current_user._get_current_object()
     user.set_password(form.password.data)
+    user.has_password = True
     db.session.commit()
+    if first:  # 카카오로 가입한 회원이 처음 비밀번호를 만든 경우: 아이디 로그인도 할 수 있게 됨
+        login_user(user, remember=bool(request.cookies.get("remember_token")))
+        flash(f"비밀번호를 만들었어요. 이제 아이디 @{user.username} 와 비밀번호로도 로그인할 수 있어요.", "success")
+        return redirect(url_for("account.settings"))
     # 비밀번호가 바뀌면 로그인 토큰도 바뀐다: 이 기기는 새 토큰으로 다시 로그인하고, 다른 기기는 로그아웃된다
     login_user(user, remember=bool(request.cookies.get("remember_token")))
     flash("비밀번호를 바꿨어요. 다른 기기에서는 다시 로그인해야 해요.", "success")
@@ -100,8 +112,11 @@ def delete():
     if is_admin():
         flash("관리자 계정은 여기서 탈퇴할 수 없어요. (관리자 설정에서 먼저 빼 주세요)", "warning")
         return redirect(url_for("account.settings"))
-    if form.validate_on_submit() and not current_user.check_password(form.password.data):
-        form.password.errors = ["비밀번호가 맞지 않아요."]
+    if form.validate_on_submit() and current_user.has_password:  # 카카오로만 가입한 회원은 확인란만
+        if not form.password.data:
+            form.password.errors = ["비밀번호를 입력해 주세요."]
+        elif not current_user.check_password(form.password.data):
+            form.password.errors = ["비밀번호가 맞지 않아요."]
     if form.errors:
         return _render(400, del_form=form)
     user = current_user._get_current_object()

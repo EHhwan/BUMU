@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% from "_macros.html" import field with context %}
+{% block title %}카카오로 가입 · {{ SERVICE_NAME }}{% endblock %}
+
+{% block content %}
+<div class="rm-auth">
+  <div class="rm-eyebrow">카카오로 시작하기</div>
+  <h1>닉네임만 정하면 끝나요</h1>
+  <p class="rm-muted">카카오 계정을 확인했어요. 레시피 작성자로 보일 닉네임을 정해 주세요. 카카오에서는 회원번호만 받고, 이름·이메일·사진은 받지 않아요.</p>
+  <form method="post" class="rm-panel" novalidate>
+    {{ form.hidden_tag() }}
+    {{ field(form.nickname, help="레시피 작성자로 보이는 이름이에요. (2~12자)", maxlength=12, autofocus=true) }}
+    <div class="form-check mt-3">
+      {{ form.agree(class="form-check-input" ~ (" is-invalid" if form.agree.errors else "")) }}
+      <label class="form-check-label rm-small" for="{{ form.agree.id }}">만 14세 이상이며, <a href="{{ url_for('account.terms') }}" target="_blank">이용약관</a>과 <a href="{{ url_for('account.privacy') }}" target="_blank">개인정보 처리방침</a>에 동의해요. <span class="rm-muted">(필수)</span></label>
+      {% for e in form.agree.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
+    </div>
+    {{ form.submit(class="rm-btn rm-btn-wide mt-4") }}
+    <p class="rm-small rm-muted mt-3 mb-0">이미 버무 계정이 있나요? <a href="{{ url_for('auth.login') }}">아이디로 로그인</a>한 뒤 계정 설정에서 카카오를 연결할 수 있어요.</p>
+  </form>
+</div>
+{% endblock %}

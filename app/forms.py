@@ -48,6 +48,20 @@ class RegisterForm(FlaskForm):
         check_nickname(field.data)
 
 
+class KakaoSignupForm(FlaskForm):
+    """카카오로 처음 온 사람: 닉네임과 약관 동의만 받는다 (아이디·비밀번호 없음)"""
+    nickname = StringField("닉네임", filters=[_strip], validators=[
+        DataRequired("닉네임을 입력해 주세요."),
+        Length(2, 12, message="닉네임은 2~12자예요."),
+    ])
+    agree = BooleanField("만 14세 이상이며, 이용약관과 개인정보 처리방침에 동의해요.",
+                         validators=[DataRequired("가입하려면 동의가 필요해요.")])
+    submit = SubmitField("가입하고 시작하기")
+
+    def validate_nickname(self, field):
+        check_nickname(field.data)
+
+
 def check_nickname(nickname, me=None):
     """닉네임 검사 (가입·닉네임 변경 공용): 운영자로 오해할 이름 금지, 다른 사람과 중복 금지 (내 것은 제외)"""
     if "".join(nickname.split()).lower() in RESERVED_NICKNAMES:
@@ -88,8 +102,22 @@ class PasswordChangeForm(FlaskForm):
     submit = SubmitField("비밀번호 바꾸기")
 
 
+class SetPasswordForm(FlaskForm):
+    """카카오로 가입해 비밀번호가 없는 회원이 처음 비밀번호를 만들 때 (지금 비밀번호를 묻지 않는다)"""
+    password = PasswordField("새 비밀번호", validators=[
+        DataRequired("새 비밀번호를 입력해 주세요."),
+        Length(8, 64, message="비밀번호는 8~64자예요."),
+    ])
+    password2 = PasswordField("새 비밀번호 확인", validators=[
+        DataRequired("새 비밀번호를 한 번 더 입력해 주세요."),
+        EqualTo("password", message="새 비밀번호가 서로 달라요."),
+    ])
+    submit = SubmitField("비밀번호 만들기")
+
+
 class DeleteAccountForm(FlaskForm):
-    password = PasswordField("비밀번호", validators=[DataRequired("비밀번호를 입력해 주세요.")])
+    # 비밀번호가 없는 카카오 회원도 있어서 '필수' 검사는 화면 처리(account.delete)에서 한다
+    password = PasswordField("비밀번호")
     confirm = BooleanField("내 레시피·후기·사진·즐겨찾기가 모두 지워지고 되돌릴 수 없다는 것을 확인했어요.",
                            validators=[DataRequired("확인란을 체크해 주세요.")])
     submit = SubmitField("회원 탈퇴")

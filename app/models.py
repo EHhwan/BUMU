@@ -24,6 +24,8 @@ class User(UserMixin, db.Model):
     password_hash = db.Column(db.String(255), nullable=False)
     created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
     is_blocked = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())  # 관리자가 이용 정지한 계정 (로그인 불가)
+    # 직접 정한 비밀번호가 있는지. 카카오로 가입한 회원은 False (임의 비밀번호만 있어서 아이디 로그인을 못 함)
+    has_password = db.Column(db.Boolean, nullable=False, default=True, server_default=db.true())
 
     recipes = db.relationship("Recipe", back_populates="author", cascade="all, delete-orphan",
                               order_by="Recipe.created_at.desc()")
@@ -41,6 +43,21 @@ class User(UserMixin, db.Model):
 
     def get_id(self):
         return f"{self.id}.{self.session_token}"
+
+
+class SocialAccount(db.Model):
+    """소셜 로그인 연결 (지금은 카카오). 카카오 회원번호만 저장하고 닉네임·이메일 같은 정보는 받지 않는다."""
+    __tablename__ = "social_accounts"
+    __table_args__ = (db.UniqueConstraint("provider", "provider_uid", name="uq_social_uid"),
+                      db.UniqueConstraint("user_id", "provider", name="uq_social_user"))
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    provider = db.Column(db.String(20), nullable=False)       # kakao
+    provider_uid = db.Column(db.String(64), nullable=False)   # 카카오 회원번호
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+
+    user = db.relationship("User")
 
 
 # 관리자(ADMIN_USERNAMES)가 올린 AI 레시피는 개인 닉네임 대신 서비스 이름으로 보여 준다 (운영 콘텐츠)

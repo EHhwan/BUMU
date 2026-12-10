@@ -45,6 +45,9 @@ def _upgrade_schema():
     if "is_blocked" not in user_cols:
         with db.engine.begin() as conn:
             conn.execute(text("ALTER TABLE users ADD COLUMN is_blocked BOOLEAN NOT NULL DEFAULT FALSE"))
+    if "has_password" not in user_cols:  # 카카오 로그인: 기존 회원은 모두 비밀번호가 있다(TRUE)
+        with db.engine.begin() as conn:
+            conn.execute(text("ALTER TABLE users ADD COLUMN has_password BOOLEAN NOT NULL DEFAULT TRUE"))
     # 후기 사진을 외부 저장소로 옮기면서 생긴 칸. 이미 쓰던 reviews 표에 칸만 더하므로 기존 후기·사진은 그대로다.
     review_cols = {c["name"] for c in inspect(db.engine).get_columns("reviews")}
     with db.engine.begin() as conn:
@@ -105,7 +108,9 @@ def create_app(overrides=None):
     from .share_card import bp as cards_bp
     from .stats import bp as stats_bp
     from .stats import is_admin
-    for bp in (main_bp, auth_bp, recipes_bp, mix_bp, pantry_bp, stats_bp, seo_bp, admin_bp, account_bp, shopping_bp, events_bp, cards_bp):
+    from .kakao_login import bp as kakao_bp
+    for bp in (main_bp, auth_bp, recipes_bp, mix_bp, pantry_bp, stats_bp, seo_bp, admin_bp, account_bp, shopping_bp, events_bp, cards_bp,
+               kakao_bp):
         app.register_blueprint(bp)
 
     @login_manager.user_loader

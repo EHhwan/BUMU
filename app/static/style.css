@@ -1234,3 +1234,12 @@ body.rm-drawer-open { overflow: hidden; }
   .rm-cook-ing { max-height: 32vh; }
   .rm-cook-hint { display: none; }
 }
+
+/* ---------- 카카오 로그인 버튼 (카카오 디자인 가이드: #FEE500 바탕, 85% 검정 글자) ---------- */
+.rm-kakao-btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 50px; padding: 10px 16px;
+  border-radius: 12px; background: #FEE500; color: rgba(0, 0, 0, .85); font-weight: 700; font-size: 16px; text-decoration: none; border: 0; }
+.rm-kakao-btn:hover, .rm-kakao-btn:focus-visible { background: #f5dc00; color: rgba(0, 0, 0, .85); }
+.rm-kakao-btn svg { color: #000; }
+.rm-kakao-btn-inline { display: inline-flex; width: auto; min-height: 44px; font-size: 15px; }
+.rm-or { display: flex; align-items: center; gap: 12px; margin: 18px 0 6px; color: var(--rm-caption); font-size: 13px; }
+.rm-or::before, .rm-or::after { content: ""; flex: 1; height: 1px; background: var(--rm-divider); }

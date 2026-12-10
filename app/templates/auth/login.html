@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import field with context %}
+{% from "_macros.html" import field, kakao_button with context %}
 {% block title %}로그인 · {{ SERVICE_NAME }}{% endblock %}
 
 {% block content %}
@@ -9,8 +9,9 @@
   <p class="rm-muted">저장한 레시피와 새로운 조합을 이어가세요.</p>
   {# action 을 비워 두면 ?next=... 가 그대로 유지되어 로그인 후 원래 보던 페이지로 돌아간다 #}
   <form method="post" class="rm-panel" novalidate>
+    {{ kakao_button("카카오로 로그인", request.args.get('next')) }}
     {{ form.hidden_tag() }}
-    {{ field(form.username, autocomplete="username", autofocus=true) }}
+    {{ field(form.username, autocomplete="username") }}
     {{ field(form.password, autocomplete="current-password") }}
     <label class="rm-radio-line">{{ form.remember() }}{{ form.remember.label.text }}</label>
     {{ form.submit(class="rm-btn rm-btn-wide mt-4") }}

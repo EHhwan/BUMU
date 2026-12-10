@@ -45,6 +45,23 @@ class User(UserMixin, db.Model):
         return f"{self.id}.{self.session_token}"
 
 
+class Notification(db.Model):
+    """사이트 안 알림. 지금은 '내 레시피가 섞였어요'(mixed) 하나: 내 레시피(source_recipe)가 다른 사람의 공개 AI 믹스(recipe)의 원본이 됨."""
+    __tablename__ = "notifications"
+    __table_args__ = (db.Index("ix_notifications_user_read", "user_id", "read_at"),)
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    kind = db.Column(db.String(20), nullable=False, default="mixed")
+    recipe_id = db.Column(db.Integer, db.ForeignKey("recipes.id", ondelete="CASCADE"), nullable=False, index=True)
+    source_recipe_id = db.Column(db.Integer, db.ForeignKey("recipes.id", ondelete="CASCADE"), index=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+    read_at = db.Column(db.DateTime)
+
+    recipe = db.relationship("Recipe", foreign_keys=[recipe_id])
+    source_recipe = db.relationship("Recipe", foreign_keys=[source_recipe_id])
+
+
 class SocialAccount(db.Model):
     """소셜 로그인 연결 (지금은 카카오). 카카오 회원번호만 저장하고 닉네임·이메일 같은 정보는 받지 않는다."""
     __tablename__ = "social_accounts"

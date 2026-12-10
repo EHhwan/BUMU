@@ -8,7 +8,7 @@ from flask_login import current_user, login_required
 from .auth import _safe_next
 from .extensions import db
 from .models import CATEGORIES, AIDraft, Bookmark, Like, Recipe, RecipePhoto, Review, ReviewPhoto
-from . import ai, events, recipe_photos, storage
+from . import ai, events, notifications, recipe_photos, storage
 from .photos import PhotoError, prepare_photo
 from .recipe_util import TITLE_MAX, parse_recipe_form
 from .seo import recipe_seo
@@ -97,6 +97,8 @@ def new():
             return render_template("recipes/form.html", values=data, draft=draft, mode="new", categories=CATEGORIES), 400
         if draft:
             recipe = save_draft_as_recipe(draft, data)
+            if notifications.on_public(recipe):  # '수정 후 저장'에서 바로 공개로 저장한 경우
+                db.session.commit()
             flash("AI 레시피를 내 레시피로 저장했어요. 원본 출처가 함께 표시돼요.", "success")
         else:
             recipe = apply_recipe_data(Recipe(author_id=current_user.id, origin="user"), data)
@@ -175,7 +177,11 @@ def detail(recipe_id):
                                  .order_by(Review.has_photo.desc(), Review.updated_at.desc()).limit(60)).all()
     mine = (db.session.scalar(db.select(Review).where(Review.recipe_id == r.id, Review.user_id == current_user.id))
             if current_user.is_authenticated else None)
+    mixed, mixed_total = notifications.mixed_from(r)
+    tree = notifications.lineage(r) if r.origin == "ai_mix" else None
     return render_template("recipes/detail.html", r=r, like_count=ctx["likes"].get(r.id, 0),
+                           mixed=mixed, mixed_total=mixed_total, tree=tree,
+                           tree_deep=tree is not None and notifications.tree_depth(tree) > 2,
                            liked=r.id in ctx["liked"], marked=r.id in ctx["marked"],
                            review=ctx["reviews"].get(r.id), reviews=reviews, my_review=mine,
                            seo=recipe_seo(r, ctx["reviews"].get(r.id), reviews),
@@ -195,6 +201,7 @@ def edit(recipe_id):
             data["step_photo_ids"] = _kept_step_photo_ids(request.form)
             return render_template("recipes/form.html", values=data, recipe=r, mode="edit", categories=CATEGORIES), 400
         apply_recipe_data(r, data)
+        notifications.on_public(r)
         db.session.commit()
         _save_photos(r, up)
         flash("수정 내용을 저장했어요.", "success")
@@ -221,6 +228,7 @@ def delete(recipe_id):
 def visibility(recipe_id):
     r = own_recipe_or_403(recipe_id)
     r.is_public = not r.is_public
+    notifications.on_public(r)
     db.session.commit()
     flash("커뮤니티에 공개했어요." if r.is_public else "나만 보기로 바꿨어요.", "success")
     return redirect(url_for("recipes.detail", recipe_id=r.id))

@@ -1,6 +1,13 @@
 {% extends "base.html" %}
 {% from "_macros.html" import meta, made, stars, author_link, recipe_photo, stepper, ingredient_table, bookmark_button, substitution_list, report_box with context %}
 {% block title %}{{ seo.title }}{% endblock %}
+{% macro tree_node(n) -%}
+<li>
+  {% if n.recipe %}<a href="{{ url_for('recipes.detail', recipe_id=n.recipe.id) }}">{{ n.title }}</a>{% else %}<span>{{ n.title }}</span>{% endif %}
+  <span class="rm-tree-meta">{{ n.author }}{% if n.deleted %} · 삭제된 레시피{% endif %}{% if n.children %} · AI 믹스{% endif %}</span>
+  {% if n.children %}<ul>{% for c in n.children %}{{ tree_node(c) }}{% endfor %}</ul>{% endif %}
+</li>
+{%- endmacro %}
 {% block description %}{{ seo.description }}{% endblock %}
 {% block og_type %}article{% endblock %}
 {% block og_image %}{{ seo.og_image }}{% endblock %}
@@ -74,6 +81,14 @@
           <li>{% if s.source_recipe and (s.source_recipe.is_public or s.source_recipe.author_id == current_user.id) %}<a href="{{ url_for('recipes.detail', recipe_id=s.source_recipe_id) }}">{{ s.source_title }}</a>{% else %}{{ s.source_title }}{% if not s.source_recipe %} <span class="rm-muted rm-small">(삭제된 레시피)</span>{% endif %}{% endif %} · {{ s.author_label }}</li>
         {% endfor %}
       </ul>
+      {% if tree_deep %}
+      <div class="rm-tree" aria-label="믹스 계보">
+        <p class="rm-small rm-muted mb-1">원본도 AI 믹스라서, 거슬러 올라간 계보예요.</p>
+        <ul><li><b>{{ r.title }}</b><span class="rm-tree-meta">지금 보는 레시피</span>
+          <ul>{% for c in tree.children %}{{ tree_node(c) }}{% endfor %}</ul>
+        </li></ul>
+      </div>
+      {% endif %}
       {% if info.goal %}<p class="rm-small rm-muted mt-2">요청: {{ info.goal }}</p>{% endif %}
       {% if info.reason %}<p class="rm-small mt-2"><strong>추천 이유</strong> {{ info.reason }}</p>{% endif %}
     </div>
@@ -88,6 +103,26 @@
     <h2>대체한 재료</h2>
     {{ substitution_list(info.substitutions) }}
     {% endif %}
+    {% endif %}
+
+    {% if not r.is_public_data or mixed_total %}
+    <section class="rm-mixed" aria-labelledby="mixed-title">
+      <h2 id="mixed-title">이 레시피로 만든 믹스 <span class="rm-count-pill">{{ mixed_total }}</span></h2>
+      {% if mixed %}
+      <ul class="rm-mixed-list">
+        {% for m in mixed %}
+        {% set others = m.sources|rejectattr('source_recipe_id', 'equalto', r.id)|map(attribute='source_title')|list %}
+        <li><a href="{{ url_for('recipes.detail', recipe_id=m.id) }}">{{ m.title }}</a>
+          <span class="rm-small rm-muted">{{ m.author_label }}{% if others %} · ＋ {{ others|join(', ') }}{% endif %}{% if not m.is_public %} · 나만 보기{% endif %}</span></li>
+        {% endfor %}
+      </ul>
+      {% if mixed_total > mixed|length %}<p class="rm-small rm-muted mt-2">최근 {{ mixed|length }}개만 보여 줘요.</p>{% endif %}
+      {% else %}
+      <p class="rm-small rm-muted mb-2">아직 이 레시피로 만든 믹스가 없어요. 첫 믹스를 만들어 보세요.</p>
+      {% endif %}
+      {% if r.is_public or is_owner %}<a class="rm-btn rm-btn-secondary rm-btn-sm mt-2" href="{{ url_for('mix.index', own=r.id) if is_owner else url_for('mix.index', other=r.id) }}">이 레시피로 섞어 보기</a>{% endif %}
+      {% if is_owner and r.is_public %}<p class="rm-small rm-muted mt-2 mb-0">누군가 이 레시피를 섞어서 공개하면 <a href="{{ url_for('notify.index') }}">알림</a>으로 알려 드려요.</p>{% endif %}
+    </section>
     {% endif %}
 
     <section id="reviews" class="rm-reviews" aria-labelledby="reviews-title">

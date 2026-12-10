@@ -1243,3 +1243,30 @@ body.rm-drawer-open { overflow: hidden; }
 .rm-kakao-btn-inline { display: inline-flex; width: auto; min-height: 44px; font-size: 15px; }
 .rm-or { display: flex; align-items: center; gap: 12px; margin: 18px 0 6px; color: var(--rm-caption); font-size: 13px; }
 .rm-or::before, .rm-or::after { content: ""; flex: 1; height: 1px; background: var(--rm-divider); }
+
+/* ---------- 알림 종 · 알림 목록 ---------- */
+.rm-bell { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 999px; color: var(--rm-muted); text-decoration: none; }
+.rm-bell:hover, .rm-bell:focus-visible { color: var(--rm-ink); background: var(--rm-soft); }
+.rm-bell svg { width: 22px; height: 22px; }
+.rm-bell.has-new { color: var(--rm-ink); }
+.rm-bell-count { position: absolute; top: 4px; right: 2px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--rm-pink); color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
+.rm-notify-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.rm-notify { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; background: var(--rm-surface); border: 1px solid var(--rm-line); border-radius: var(--rm-r-md); }
+.rm-notify.is-new { border-color: var(--rm-lavender); background: var(--rm-lavender-tint); }
+.rm-notify-ico { flex: none; width: 32px; height: 32px; border-radius: 999px; display: grid; place-items: center; background: var(--rm-lavender-tint); color: var(--rm-lavender-text); font-weight: 700; }
+.rm-notify-body p { line-height: 1.6; }
+.rm-notify-title { font-weight: 700; }
+/* ---------- 이 레시피로 만든 믹스 · 믹스 계보 ---------- */
+.rm-mixed { margin: 28px 0 8px; padding: 18px 20px; border: 1px solid var(--rm-line); border-radius: var(--rm-r-md); background: var(--rm-surface); }
+.rm-mixed h2 { margin: 0 0 10px; font-size: 20px; display: flex; align-items: center; gap: 8px; }
+.rm-count-pill { font-size: 13px; font-weight: 700; padding: 2px 10px; border-radius: 999px; background: var(--rm-lavender-tint); color: var(--rm-lavender-text); }
+.rm-mixed-list { list-style: none; margin: 0; padding: 0; }
+.rm-mixed-list li { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; padding: 8px 0; border-top: 1px solid var(--rm-divider); }
+.rm-mixed-list li:first-child { border-top: 0; }
+.rm-mixed-list a { font-weight: 600; }
+.rm-tree { margin-top: 12px; }
+.rm-tree ul { list-style: none; margin: 0; padding-left: 18px; border-left: 2px solid var(--rm-lavender); }
+.rm-tree > ul { padding-left: 0; border-left: 0; }
+.rm-tree li { position: relative; padding: 4px 0 4px 6px; }
+.rm-tree ul ul > li::before { content: ""; position: absolute; left: -18px; top: 16px; width: 14px; border-top: 2px solid var(--rm-lavender); }
+.rm-tree-meta { margin-left: 6px; font-size: 13px; color: var(--rm-caption); }

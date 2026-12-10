@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}알림 · {{ SERVICE_NAME }}{% endblock %}
+
+{% block content %}
+<div class="rm-page-heading">
+  <div class="rm-eyebrow">알림</div>
+  <h1>내 레시피 소식</h1>
+  <p>내 레시피를 원본으로 다른 사람이 새 요리를 만들어 공개하면 여기에 알려 드려요.</p>
+</div>
+
+{% if rows %}
+<ul class="rm-notify-list">
+  {% for n in rows %}
+  <li class="rm-notify{{ ' is-new' if n.id in unread }}">
+    <span class="rm-notify-ico" aria-hidden="true">＋</span>
+    <div class="rm-notify-body">
+      <p class="mb-1">
+        {% if n.id in unread %}<span class="rm-badge rm-badge-ai">새 소식</span>{% endif %}
+        <b>{{ n.recipe.author_label }}</b>님이 내 레시피 <a href="{{ url_for('recipes.detail', recipe_id=n.source_recipe_id) }}">{{ (n.source_recipe.title if n.source_recipe else '')|eul }}</a> 섞어
+        <a class="rm-notify-title" href="{{ url_for('recipes.detail', recipe_id=n.recipe_id) }}">{{ n.recipe.title|eul }}</a> 만들었어요.
+      </p>
+      <span class="rm-small rm-muted">{{ n.created_at|kst }}</span>
+    </div>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<div class="rm-panel rm-empty-note">
+  <p class="mb-2"><b>아직 소식이 없어요.</b></p>
+  <p class="rm-small rm-muted mb-3">레시피를 공개해 두면 다른 사람이 AI 믹스의 원본으로 쓸 수 있어요. 누군가 섞어서 공개하면 여기에 알려 드려요.</p>
+  <a class="rm-btn rm-btn-secondary" href="{{ url_for('main.mypage') }}">내 레시피 보기</a>
+</div>
+{% endif %}
+{% endblock %}

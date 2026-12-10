@@ -8,7 +8,7 @@ from flask import Blueprint, abort, current_app, flash, redirect, render_templat
 from flask_login import current_user
 from sqlalchemy import func, or_
 
-from . import public_recipes, recipe_photos, storage
+from . import notifications, public_recipes, recipe_photos, storage
 from .extensions import db
 from .models import AICall, GuestAICall, Like, Recipe, Report, Review, User, utcnow
 from .recipe_util import guess_category
@@ -125,6 +125,7 @@ def recipes():
 def recipe_visibility(recipe_id):
     r = db.session.get(Recipe, recipe_id) or abort(404)
     r.is_public = not r.is_public
+    notifications.on_public(r)
     db.session.commit()
     flash(f"‘{r.title}’ 을(를) {'공개' if r.is_public else '나만 보기(비공개)'}로 바꿨어요.", "success")
     return _back(url_for("admin.recipes"))

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import meta, made, stars, recipe_photo, stepper, ingredient_table, bookmark_button, substitution_list, report_box with context %}
+{% from "_macros.html" import meta, made, stars, author_link, recipe_photo, stepper, ingredient_table, bookmark_button, substitution_list, report_box with context %}
 {% block title %}{{ seo.title }}{% endblock %}
 {% block description %}{{ seo.description }}{% endblock %}
 {% block og_type %}article{% endblock %}
@@ -26,7 +26,7 @@
       <h1>{{ r.title }}</h1>
       {% if r.description %}<p>{{ r.description }}</p>{% endif %}
       <div class="rm-meta-line mt-3">
-        <span class="rm-meta-author">{{ r.author_label }}</span>{{ meta(r, like_count, liked) }}<span>{{ '공개' if r.is_public else '나만 보기' }}</span>
+        <span class="rm-meta-author">{{ author_link(r) }}</span>{{ meta(r, like_count, liked) }}<span>{{ '공개' if r.is_public else '나만 보기' }}</span>
       </div>
       {% if r.origin == 'ai_mix' and r.sources|length >= 2 %}
       <p class="rm-mix-origin">

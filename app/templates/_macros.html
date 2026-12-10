@@ -51,6 +51,11 @@
 <span class="rm-photo-src rm-photo-src-{{ img.kind }}">{{ img.label }}</span>
 {%- endmacro %}
 
+{% macro author_link(r) -%}
+{#- 작성자 이름 → 작성자 페이지. '버무'(운영자 AI 레시피)·공공 레시피는 링크 없이 -#}
+{% if r.is_house or r.is_public_data %}{{ r.author_label }}{% else %}<a class="rm-author-link" href="{{ url_for('main.cook', user_id=r.author_id) }}">{{ r.author_label }}</a>{% endif %}
+{%- endmacro %}
+
 {% macro recipe_card(r, likes, liked, marked, show_visibility=False, reviews=None) %}
 <article class="rm-card">
   <div class="rm-card-media">{{ recipe_photo(r, (reviews or {}).get(r.id)) }}</div>
@@ -63,7 +68,7 @@
   </div>
   <h3><a href="{{ url_for('recipes.detail', recipe_id=r.id) }}">{{ r.title }}</a></h3>
   {% if r.description %}<p class="rm-desc">{{ r.description }}</p>{% endif %}
-  <div class="rm-author">{{ r.author_label }}</div>
+  <div class="rm-author">{{ author_link(r) }}</div>
   <div class="rm-meta">{{ made((reviews or {}).get(r.id)) }}{{ meta(r, likes.get(r.id, 0), r.id in liked) }}{{ bookmark_button(r, r.id in marked) }}</div>
 </article>
 {% endmacro %}

@@ -4,7 +4,7 @@ from flask import Blueprint, current_app, make_response, render_template_string,
 from sqlalchemy import func
 
 from .extensions import db
-from .models import Recipe
+from .models import Recipe, User
 from .recipe_util import format_amount
 from .services import recipe_image
 
@@ -151,6 +151,12 @@ def sitemap():
     rows = db.session.execute(db.select(Recipe.id, Recipe.updated_at).where(Recipe.is_public.is_(True))
                               .order_by(Recipe.id)).all()
     urls += [(abs_url("recipes.detail", recipe_id=rid), updated.date().isoformat()) for rid, updated in rows]
+    # 직접 쓴 레시피를 공개한 작성자 페이지 (운영자 AI 레시피·공공 레시피 작성자는 페이지가 없다)
+    cooks = db.session.execute(
+        db.select(Recipe.author_id, func.max(Recipe.updated_at)).join(User, User.id == Recipe.author_id)
+        .where(Recipe.is_public.is_(True), Recipe.origin == "user", User.is_blocked.is_(False))
+        .group_by(Recipe.author_id).order_by(Recipe.author_id)).all()
+    urls += [(abs_url("main.cook", user_id=uid), updated.date().isoformat()) for uid, updated in cooks]
     resp = make_response(render_template_string(SITEMAP, urls=urls))
     resp.mimetype = "application/xml"
     resp.headers["Cache-Control"] = "public, max-age=3600"

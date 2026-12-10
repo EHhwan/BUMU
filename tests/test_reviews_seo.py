@@ -354,12 +354,13 @@ def test_robots_blocks_personal_pages_and_sitemap_scope(client, make_user, make_
     for path in ("/login", "/register", "/mix", "/me", "/pantry", "/stats"):
         assert f"Disallow: {path}\n" in body
     assert "User-agent: *\nAllow: /" in body
-    pub = make_recipe(make_user(), title="공개")
+    author = make_user()
+    pub = make_recipe(author, title="공개")
     xml = client.get("/sitemap.xml").get_data(as_text=True)
     locs = re.findall(r"<loc>([^<]+)</loc>", xml)
     assert locs == ["http://localhost/", "http://localhost/recipes", "http://localhost/recipes?source=ai", "http://localhost/?source=public",
-                    f"http://localhost/recipes/{pub}"]
-    assert xml.count("<lastmod>") == 3  # 첫 화면·둘러보기(커뮤니티 레시피가 있음) + 레시피 1개. 공공 레시피가 없으면 생략
+                    f"http://localhost/recipes/{pub}", f"http://localhost/cooks/{author}"]
+    assert xml.count("<lastmod>") == 4  # 첫 화면·둘러보기(커뮤니티 레시피가 있음) + 레시피 1개 + 작성자 1명. 공공 레시피가 없으면 생략
 
 
 def test_healthz_reads_nothing_from_db_even_when_logged_in(app, client, make_user, monkeypatch):

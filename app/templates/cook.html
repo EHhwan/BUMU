@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% from "_macros.html" import recipe_grid, empty with context %}
+{% block title %}{{ cook.nickname }}님의 레시피 · {{ SERVICE_NAME }}{% endblock %}
+
+{% block content %}
+<section class="rm-profile">
+  <div class="d-flex flex-wrap justify-content-between align-items-end gap-3">
+    <div>
+      <div class="rm-eyebrow">요리하는 사람</div>
+      <h1>{{ cook.nickname }}님의 레시피</h1>
+      <p class="rm-small rm-muted mt-2">{{ cook.created_at|kst }} 가입</p>
+    </div>
+    {% if is_me %}
+    <div class="d-flex gap-2 flex-wrap">
+      <a class="rm-btn rm-btn-secondary" href="{{ url_for('main.mypage') }}">내 레시피 관리</a>
+      <a class="rm-btn" href="{{ url_for('recipes.new') }}">레시피 등록</a>
+    </div>
+    {% endif %}
+  </div>
+  <div class="rm-inline-stats">
+    <span><strong>{{ counts.user }}</strong>직접 쓴 레시피</span>
+    <span><strong>{{ counts.ai }}</strong>AI 믹스</span>
+    <span><strong>{{ got.reviews }}</strong>받은 ‘만들어 봤어요’</span>
+    <span><strong>{{ got.likes }}</strong>받은 좋아요</span>
+    <span><strong>{{ got.mixed }}</strong>다른 사람이 섞은 믹스</span>
+  </div>
+  {% if is_me %}<p class="rm-small rm-muted mt-2 mb-0">다른 사람에게 보이는 내 페이지예요. 공개한 레시피만 보여요.</p>{% endif %}
+</section>
+
+<nav class="rm-tabs" aria-label="{{ cook.nickname }}님의 레시피 분류">
+  {% for key, label in [('user', '직접 쓴 레시피'), ('ai', 'AI 믹스')] %}
+    <a href="{{ url_for('main.cook', user_id=cook.id, tab=key) }}" class="{{ 'active' if tab == key }}" {{ 'aria-current=page' if tab == key }}>{{ label }} {{ counts[key] }}</a>
+  {% endfor %}
+</nav>
+
+{% call recipe_grid(shown, likes, liked, marked, reviews=reviews) %}
+  {% if tab == 'ai' %}
+    {{ empty("공개한 AI 믹스가 없어요.", "두 레시피를 섞어 만든 레시피를 공개하면 여기에 보여요.", url_for('mix.index'), "AI 레시피 믹스") }}
+  {% else %}
+    {{ empty("공개한 레시피가 없어요.", "직접 쓴 레시피를 공개하면 여기에 보여요.", url_for('main.browse'), "레시피 둘러보기") }}
+  {% endif %}
+{% endcall %}
+{% endblock %}

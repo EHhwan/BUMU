@@ -2,13 +2,14 @@
 import time
 from datetime import date
 
-from flask import Blueprint, current_app, render_template, request
+from flask import Blueprint, abort, current_app, render_template, request
 from flask_login import current_user, login_required
 from sqlalchemy import func, or_
 from sqlalchemy.orm import selectinload
 
 from .extensions import db
-from .models import CATEGORIES, Bookmark, Ingredient, Recipe
+from .models import CATEGORIES, Bookmark, Ingredient, Like, Recipe, RecipeSource, Review, User
+from .public_recipes import PUBLIC_USERNAME
 from .pairing import profile, recommend
 from .services import card_context, like_count_column, popular_mixes, popular_this_week, review_order_columns
 
@@ -175,6 +176,36 @@ def _listing(home):
                            categories=CATEGORIES, time_filters=TIME_FILTERS, sorts=SORTS, source_desc=SOURCE_DESC,
                            filtered=filtered, front=front, top=top, mixes=mixes, combos=combos, landing=landing,
                            **card_context(list(page.items) + list(top) + list(mixes)))
+
+
+@bp.route("/cooks/<int:user_id>")
+def cook(user_id):
+    """작성자 페이지: 그 사람이 공개한 레시피(직접 작성 / AI 믹스)와 받은 반응.
+    운영자가 만든 AI 레시피는 '버무' 이름으로 나가므로 여기에 넣지 않는다 (운영자 계정이 드러나지 않게)."""
+    user = db.session.get(User, user_id)
+    if user is None or user.is_blocked or user.username == PUBLIC_USERNAME:
+        abort(404)
+    tab = request.args.get("tab", "user")
+    if tab not in ("user", "ai"):
+        tab = "user"
+    shown_all = db.session.scalars(db.select(Recipe).where(Recipe.author_id == user.id, Recipe.is_public.is_(True))
+                                   .order_by(Recipe.created_at.desc())).all()
+    shown_all = [r for r in shown_all if not r.is_house]
+    own = [r for r in shown_all if not r.is_ai]
+    ai_made = [r for r in shown_all if r.is_ai]
+    ids = [r.id for r in shown_all]
+    from .services import not_self_review
+    reviews_got = db.session.scalar(db.select(func.count(Review.id)).where(Review.recipe_id.in_(ids), not_self_review())) if ids else 0
+    likes_got = db.session.scalar(db.select(func.count(Like.user_id)).where(Like.recipe_id.in_(ids))) if ids else 0
+    mixed_by_others = db.session.scalar(
+        db.select(func.count(func.distinct(RecipeSource.recipe_id))).join(Recipe, Recipe.id == RecipeSource.recipe_id)
+        .where(RecipeSource.source_recipe_id.in_(ids), Recipe.is_public.is_(True), Recipe.author_id != user.id)) if ids else 0
+    shown = {"user": own, "ai": ai_made}[tab]
+    is_me = current_user.is_authenticated and current_user.id == user.id
+    return render_template("cook.html", cook=user, tab=tab, shown=shown, is_me=is_me,
+                           counts={"user": len(own), "ai": len(ai_made)},
+                           got={"reviews": reviews_got, "likes": likes_got, "mixed": mixed_by_others},
+                           **card_context(shown))
 
 
 @bp.route("/me")

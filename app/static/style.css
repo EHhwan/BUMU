@@ -1194,3 +1194,7 @@ body.rm-drawer-open { overflow: hidden; }
   .rm-main-photo img { max-width: 280px; }
 }
 .rm-action-trio .rm-btn { font-size: 13px; padding-inline: 4px; }
+
+/* ---------- 작성자 이름 → 작성자 페이지 ---------- */
+.rm-author-link { color: inherit; text-decoration: none; }
+.rm-author-link:hover, .rm-author-link:focus-visible { color: var(--rm-ink); text-decoration: underline; text-underline-offset: 3px; }

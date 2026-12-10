@@ -3,6 +3,7 @@
 **내 레시피와 다른 사람의 레시피를 AI(Gemini)가 조리법이 맞게 합쳐 주고, 가진 재료에 맞게 레시피를 바꿔 주는 레시피 커뮤니티**
 
 > 소프트웨어개발 3회차 과제 **'레시피 믹스'**로 시작해, 과제 이후 이름을 **버무**로 바꾸고 계속 키우고 있습니다. 과제 제출 당시 문서는 `docs/`에 그대로 있습니다.
+> **과제 평가는 [최종 보고서](docs/보고서.md)를 기준으로 해 주세요.** 제출 이후에 추가·변경한 기능과 코드는 과제 범위 밖입니다.
 
 | | |
 |---|---|
@@ -18,7 +19,7 @@
 
 | 요구사항 | 이 프로젝트 | 위치 |
 |---|---|---|
-| Google Gemini API로 AI 기능 구현 | `google-genai` 패키지, `client.models.generate_content` 사용 | [`app/ai.py`](app/ai.py) `GeminiModel` (53·70번 줄) |
+| Google Gemini API로 AI 기능 구현 | `google-genai` 패키지, `client.models.generate_content` 사용 (제출 당시는 `google-generativeai`, 제출 이후 속도 개선을 위해 교체) | [`app/ai.py`](app/ai.py) `GeminiModel` (53·70번 줄) |
 | 실제 배포 | Render(웹 서버) + Neon(PostgreSQL) | https://bumu.kr/ |
 | 전체 코드 | 이 저장소 | |
 | AI 기능 설명 | 무엇을 Gemini로 했는지, 왜 AI가 필요했는지 | [보고서 5장](docs/보고서.md#5-ai-기능-설명) |

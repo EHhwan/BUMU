@@ -781,3 +781,31 @@ document.addEventListener('click', function (e) {
     rmShare({title: '장보기 목록', desc: '체크 안 된 재료만 보내요.', text: text, textEvent: 'shop_copy'});
   });
 })();
+
+// ---------- AI 결과 화면: 재료·순서 탭(휴대폰) · 👍👎 평가 ----------
+(function () {
+  var body = document.querySelector('[data-result-tabs]');
+  if (body) {
+    body.setAttribute('data-show', 'ing');
+    body.querySelectorAll('[data-tab]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        body.setAttribute('data-show', b.dataset.tab);
+        body.querySelectorAll('[data-tab]').forEach(function (x) { x.setAttribute('aria-selected', String(x === b)); });
+      });
+    });
+  }
+  document.querySelectorAll('form[data-vote]').forEach(function (form) {
+    form.addEventListener('submit', function (e) {
+      if (!window.fetch) return;
+      e.preventDefault();
+      fetch(form.action, {method: 'POST', body: new FormData(form), headers: {'Accept': 'application/json'}, credentials: 'same-origin'})
+        .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+        .then(function (data) {
+          document.querySelectorAll('form[data-vote]').forEach(function (f) {
+            f.querySelector('button').setAttribute('aria-pressed', String(Number(f.vote.value) === data.vote));
+          });
+          window.rmToast(data.message);
+        }).catch(function () { form.submit(); });
+    });
+  });
+})();

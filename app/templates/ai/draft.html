@@ -1,6 +1,9 @@
 {% extends "base.html" %}
 {% from "_macros.html" import ingredient_table, substitution_list with context %}
 {% set is_mix = d.kind == 'ai_mix' %}
+{% set SYMBOL = {'add': '＋', 'remove': '−', 'quantity': '↔', 'order': '↕', 'keep': '＝'} %}
+{% set changed = (data.changes or [])|rejectattr('type', 'equalto', 'keep')|list %}
+{% set compare_href = (compare_url if guest else url_for('mix.draft_compare', draft_id=d.id)) if is_mix else '' %}
 {% block title %}{{ data.title }} · AI 결과 · {{ SERVICE_NAME }}{% endblock %}
 
 {% block content %}
@@ -8,79 +11,136 @@
   {% if is_mix %}<a href="{{ url_for('mix.index') }}">AI 레시피 믹스</a>{% else %}<a href="{{ url_for('pantry.index') }}">보유 재료 추천</a>{% endif %} / 결과 미리보기
 </div>
 
-<div class="rm-panel">
-  <span class="rm-badge rm-badge-ai">{{ 'AI 조합' if is_mix else 'AI 재료 맞춤' }} · {{ '로그인 없이 만든 체험 결과' if guest else '저장 전 미리보기' }}</span>
-  <h1 class="mt-3">{{ data.title }}</h1>
-  {% if data.summary %}<p class="rm-muted mt-2">{{ data.summary }}</p>{% endif %}
-  <div class="rm-meta-line mt-3">
-    <span class="rm-meta-item"><span><b>{{ data.servings }}</b>인분</span></span>
-    <span class="rm-meta-item"><span><span class="rm-sr-only">예상 조리 시간 </span>약 <b>{{ data.cook_time_min }}</b>분</span></span>
-  </div>
-  <div class="rm-form-notice mt-3">AI가 만든 결과는 실제 조리 결과를 보장하지 않아요. 재료 분량과 순서를 검토한 뒤 저장하세요.{% if data.notes %} <strong>확인할 점:</strong> {{ data.notes }}{% endif %}</div>
+<article class="rm-result">
+  {# ① 한눈에: 원본 사진 · 궁합 · 이름 · 분량 · 한 줄 요약 #}
+  <header class="rm-result-hero">
+    <div class="rm-result-media{{ ' is-split' if images|length > 1 }}" aria-hidden="true">
+      {% for img in images %}<img src="{{ img.src }}" {% if img.fallback %}data-fallback="{{ img.fallback }}" {% endif %}alt="" width="400" height="300" decoding="async">{% endfor %}
+      {% if images|length > 1 %}<b class="rm-split-plus">+</b>{% endif %}
+    </div>
+    <div class="rm-result-head">
+      <div class="rm-result-badges">
+        <span class="rm-badge rm-badge-ai">{{ 'AI 조합' if is_mix else 'AI 재료 맞춤' }} · {{ '로그인 없이 만든 체험 결과' if guest else ('저장한 결과' if d.saved_recipe_id else '저장 전 미리보기') }}</span>
+        {% if pair %}<span class="rm-score-badge {{ pair.level }}" title="{{ pair.label }}">예상 궁합 {{ pair.score }}%</span>{% endif %}
+      </div>
+      <h1>{{ data.title }}</h1>
+      {% if is_mix and sources|length >= 2 %}<p class="rm-result-from">{{ sources[0].title }} <b aria-hidden="true">＋</b><span class="rm-sr-only">와</span> {{ sources[1].title }}</p>{% endif %}
+      <div class="rm-meta-line">
+        <span class="rm-meta-item"><span><b>{{ data.servings }}</b>인분</span></span>
+        <span class="rm-meta-item"><span><span class="rm-sr-only">예상 조리 시간 </span>약 <b>{{ data.cook_time_min }}</b>분</span></span>
+        <span class="rm-meta-item"><span>재료 <b>{{ data.ingredients|length }}</b>가지</span></span>
+      </div>
+      {% if data.summary %}<p class="rm-result-summary">{{ data.summary }}</p>{% endif %}
+    </div>
+  </header>
 
-  {% set changed = (data.changes or [])|rejectattr('type', 'equalto', 'keep')|list %}
+  {# ② 무엇이 바뀌었나: 3가지만 바로, 나머지는 비교 화면 #}
   {% if is_mix and changed %}
-  <div class="rm-compare-link">
-    <h3>달라진 점 {{ changed|length }}건</h3>
-    <p class="rm-small rm-muted mt-1">{% for c in changed[:5] %}{{ c.item }} {{ CHANGE_TYPES[c.type] }}{{ ' · ' if not loop.last }}{% endfor %}{{ ' …' if changed|length > 5 }}</p>
-    <a class="rm-btn mt-3" href="{{ compare_url if guest else url_for('mix.draft_compare', draft_id=d.id) }}">원본과 비교</a>
-  </div>
+  <section class="rm-result-changes" aria-labelledby="changes-title">
+    <div class="d-flex justify-content-between align-items-baseline gap-2">
+      <h2 id="changes-title">달라진 점 {{ changed|length }}건</h2>
+      <a class="rm-small" href="{{ compare_href }}">원본과 비교 →</a>
+    </div>
+    <ul>
+      {% for c in changed[:3] %}
+      <li><span class="rm-change-sym {{ c.type }}" aria-hidden="true">{{ SYMBOL[c.type] }}</span>
+        <div><strong>{{ c.item }} {{ CHANGE_TYPES[c.type] }}</strong>{% if c.reason %}<span>{{ c.reason }}</span>{% endif %}</div></li>
+      {% endfor %}
+    </ul>
+    {% if changed|length > 3 %}<a class="rm-btn rm-btn-secondary rm-btn-sm" href="{{ compare_href }}">나머지 {{ changed|length - 3 }}건까지 원본과 비교</a>{% endif %}
+  </section>
+  {% endif %}
+
+  {% if data.notes %}<div class="rm-result-notice" role="note"><b>⚠ 확인할 점</b> {{ data.notes }}</div>{% endif %}
+
+  {% if not is_mix %}
+  <section class="rm-panel">
+    {% if data.reason %}<p class="mb-0"><strong>추천 이유</strong> {{ data.reason }}</p>{% endif %}
+    <h2 class="h5 mt-4 mb-2">대체 제안</h2>
+    {% if data.substitutions %}{{ substitution_list(data.substitutions) }}{% else %}<p class="rm-small rm-muted">대체할 재료가 없어요.</p>{% endif %}
+    <h2 class="h5 mt-4 mb-2">사야 할 재료</h2>
+    {% if data.still_needed %}
+      <p class="rm-small rm-muted mb-2">가진 재료로 대신할 수 없어서 따로 준비해야 하는 재료예요. 아래 ‘장보기에 담기’로 한 번에 담을 수 있어요.</p>
+      {{ ingredient_table(data.still_needed) }}
+    {% else %}<p class="rm-small rm-muted">더 살 재료 없이 가진 재료로 만들 수 있어요.</p>{% endif %}
+  </section>
+  {% endif %}
+
+  {# ③ 재료 · 조리 순서 (휴대폰은 탭) #}
+  <section class="rm-panel rm-result-body" data-result-tabs>
+    <div class="rm-result-tabs" role="tablist" aria-label="재료와 조리 순서">
+      <button type="button" role="tab" aria-selected="true" data-tab="ing">재료 {{ data.ingredients|length }}</button>
+      <button type="button" role="tab" aria-selected="false" data-tab="steps">조리 순서 {{ data.steps|length }}</button>
+    </div>
+    <div class="rm-two">
+      <div class="rm-col-ing"><h2 class="h5 mb-2">재료 · {{ data.servings }}인분</h2>{{ ingredient_table(data.ingredients) }}</div>
+      <div class="rm-col-steps"><h2 class="h5 mb-2">조리 순서</h2><ol class="rm-steps">{% for s in data.steps %}<li>{{ s }}</li>{% endfor %}</ol></div>
+    </div>
+  </section>
+
+  {# ④ 평가 (데이터 쌓기) #}
+  {% if is_mix and log %}
+  <section class="rm-result-vote" aria-labelledby="vote-title">
+    <h2 id="vote-title">이 조합, 맛있어 보여요?</h2>
+    <p class="rm-small rm-muted">눌러 주시면 예상 궁합과 추천이 더 정확해져요.</p>
+    <div class="rm-vote-row">
+      {% for v, label in [(1, '👍 좋아 보여요'), (-1, '👎 별로예요')] %}
+      <form method="post" action="{{ vote_url }}" data-vote>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {% if guest %}<input type="hidden" name="t" value="{{ d.token }}">{% endif %}
+        <input type="hidden" name="vote" value="{{ v }}">
+        <button class="rm-btn rm-btn-secondary" aria-pressed="{{ 'true' if log.vote == v else 'false' }}">{{ label }}</button>
+      </form>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+  {# ⑤ 다른 방향으로 다시 #}
+  {% if is_mix and sources|length >= 2 %}
+  <section class="rm-result-again" aria-labelledby="again-title">
+    <h2 id="again-title">다른 방향으로 다시 섞기</h2>
+    <div class="rm-chips">
+      {% for label, text in goal_examples %}<a class="rm-chip" href="{{ url_for('mix.index', own=sources[0].id, other=sources[1].id, servings=data.servings, goal=text) }}">{{ label }}</a>{% endfor %}
+      <a class="rm-chip" href="{{ url_for('mix.index', own=sources[0].id, other=sources[1].id, servings=data.servings, goal=d.goal) }}">조건 바꿔 다시 조합</a>
+    </div>
+  </section>
   {% endif %}
 
   {% if not is_mix %}
-    {% if data.reason %}<p class="mt-4"><strong>추천 이유</strong> {{ data.reason }}</p>{% endif %}
-    <h3 class="mt-4 mb-2">대체 제안</h3>
-    {% if data.substitutions %}
-      {{ substitution_list(data.substitutions) }}
-    {% else %}<p class="rm-small rm-muted">대체할 재료가 없어요.</p>{% endif %}
-    <h3 class="mt-4 mb-2">사야 할 재료</h3>
-    {% if data.still_needed %}
-      <p class="rm-small rm-muted mb-2">가진 재료로 대신할 수 없어서 따로 준비해야 하는 재료예요.</p>
-      {{ ingredient_table(data.still_needed) }}
-    {% else %}<p class="rm-small rm-muted">더 살 재료 없이 가진 재료로 만들 수 있어요.</p>{% endif %}
+  <p><a class="rm-btn rm-btn-secondary rm-btn-sm" href="{{ url_for('pantry.index', have=d.goal.replace('보유 재료: ', '').split(', ')) }}">다른 후보 보기</a></p>
   {% endif %}
 
-  <div class="rm-two mt-4">
-    <div><h3 class="mb-2">재료 · {{ data.servings }}인분</h3>{{ ingredient_table(data.ingredients) }}</div>
-    <div><h3 class="mb-2">조리 순서</h3><ol class="rm-steps">{% for s in data.steps %}<li>{{ s }}</li>{% endfor %}</ol></div>
-  </div>
-
-  <div class="rm-subtle mt-4">
+  <p class="rm-subtle">
     원본 출처: {% for s in sources %}{{ s.title }} · {{ s.author }}{{ ' / ' if not loop.last }}{% endfor %}
     {% if d.goal %}<br>요청: {{ d.goal }}{% endif %}
-  </div>
+    <br>AI가 만든 결과는 실제 조리 결과를 보장하지 않아요. 재료 분량과 순서를 검토한 뒤 저장하세요.
+  </p>
+</article>
 
+{# ⑥ 아래 고정: 장보기 · 저장 #}
+<div class="rm-action-bar" role="region" aria-label="결과 저장">
   {% if guest %}
-  <div class="rm-guest-save mt-4">
-    <div>
-      <strong>이 결과를 내 레시피로 저장할까요?</strong>
-      <p class="rm-small rm-muted mt-1 mb-0">저장하거나 커뮤니티에 올리려면 로그인이 필요해요. 로그인하거나 가입하면 이 결과가 그대로 이어져요.</p>
-    </div>
-    <div class="d-flex gap-2 flex-wrap">
-      <a class="rm-btn" href="{{ url_for('auth.login', next=claim_url) }}">로그인하고 저장</a>
-      <a class="rm-btn rm-btn-secondary" href="{{ url_for('auth.register', next=claim_url) }}">가입하고 저장</a>
-    </div>
-  </div>
-  <div class="rm-end-row">
-    <a class="rm-btn rm-btn-secondary" href="{{ url_for('mix.index', own=sources[0].id, other=sources[1].id, servings=data.servings, goal=d.goal) }}">조건 바꿔 다시 조합</a>
-  </div>
+    <a class="rm-btn rm-btn-secondary" href="{{ url_for('auth.login', next=claim_url) }}">🛒 장보기</a>
+    <a class="rm-btn rm-btn-secondary rm-hide-sm" href="{{ url_for('auth.register', next=claim_url) }}">가입하고 저장</a>
+    <a class="rm-btn rm-action-main" href="{{ url_for('auth.login', next=claim_url) }}">로그인하고 저장</a>
+  {% elif d.saved_recipe_id %}
+    <form method="post" action="{{ url_for('shopping.add_from_draft', draft_id=d.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="rm-btn rm-btn-secondary">🛒 장보기에 담기</button>
+    </form>
+    <a class="rm-btn rm-action-main" href="{{ url_for('recipes.detail', recipe_id=d.saved_recipe_id) }}">저장한 레시피 보기</a>
   {% else %}
-  <div class="rm-end-row">
-    {% if d.saved_recipe_id %}
-      <a class="rm-btn" href="{{ url_for('recipes.detail', recipe_id=d.saved_recipe_id) }}">저장한 레시피 보기</a>
-    {% else %}
-      {% if is_mix %}
-      <a class="rm-btn rm-btn-secondary" href="{{ url_for('mix.index', own=sources[0].id, other=sources[1].id, servings=data.servings, goal=d.goal) }}">조건 바꿔 다시 조합</a>
-      {% else %}
-      <a class="rm-btn rm-btn-secondary" href="{{ url_for('pantry.index', have=d.goal.replace('보유 재료: ', '').split(', ')) }}">다른 후보 보기</a>
-      {% endif %}
-      <a class="rm-btn rm-btn-secondary" href="{{ url_for('recipes.new', draft=d.id) }}">수정 후 저장</a>
-      <form method="post" action="{{ url_for('mix.draft_save', draft_id=d.id) }}">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <button class="rm-btn">내 레시피로 저장</button>
-      </form>
-    {% endif %}
-  </div>
+    <form method="post" action="{{ url_for('shopping.add_from_draft', draft_id=d.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="rm-btn rm-btn-secondary">🛒 장보기</button>
+    </form>
+    <a class="rm-btn rm-btn-secondary" href="{{ url_for('recipes.new', draft=d.id) }}">수정 후 저장</a>
+    <form method="post" action="{{ url_for('mix.draft_save', draft_id=d.id) }}" class="rm-action-main">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="rm-btn rm-btn-wide">내 레시피로 저장</button>
+    </form>
   {% endif %}
 </div>
+{% if guest %}<p class="rm-small rm-muted text-center mt-2">저장하거나 장보기에 담으려면 로그인이 필요해요. 로그인하거나 가입하면 이 결과가 그대로 이어져요.</p>{% endif %}
 {% endblock %}

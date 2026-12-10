@@ -10,7 +10,8 @@ from . import ai, events, guest, mix_cache
 from .extensions import db
 from .models import AIDraft, Recipe
 from .pairing import pair_score, partners
-from .services import (ai_error_message, ai_rate_limited, new_draft, save_draft_as_recipe, source_info)
+from .services import (ai_error_message, ai_rate_limited, default_image, new_draft, recipe_image, save_draft_as_recipe,
+                       source_info)
 
 bp = Blueprint("mix", __name__)
 
@@ -190,11 +191,32 @@ def _my_draft_or_404(draft_id):
     return d
 
 
+def _result_ctx(d, log):
+    """결과 화면 위쪽: 원본 레시피 사진(반반), 예상 궁합. 원본이 지워졌거나 비공개면 카테고리 기본 그림"""
+    recs = []
+    for s in d.source_list:
+        r = db.session.get(Recipe, s.get("id")) if s.get("id") else None
+        if r and not (r.is_public or (current_user.is_authenticated and r.author_id == current_user.id)):
+            r = None
+        recs.append((s, r))
+    images = []
+    for s, r in recs:
+        if r:
+            img = recipe_image(r)
+            images.append({"src": img["src"], "fallback": None if img["is_default"] else img["fallback"]})
+        else:
+            images.append({"src": default_image(s.get("category")), "fallback": None})
+    pair = pair_score(recs[0][1], recs[1][1]) if len(recs) == 2 and recs[0][1] and recs[1][1] else None
+    return {"images": images[:2], "pair": pair, "log": log, "goal_examples": GOAL_EXAMPLES}
+
+
 @bp.route("/ai/drafts/<int:draft_id>")
 @login_required
 def draft(draft_id):
     d = _my_draft_or_404(draft_id)
-    return render_template("ai/draft.html", d=d, data=d.data, sources=d.source_list)
+    log = events.log_for_draft(d.id) if d.kind == "ai_mix" else None
+    return render_template("ai/draft.html", d=d, data=d.data, sources=d.source_list,
+                           vote_url=url_for("mix.draft_vote", draft_id=d.id), **_result_ctx(d, log))
 
 
 @bp.route("/ai/drafts/<int:draft_id>/compare")
@@ -239,8 +261,9 @@ def guest_draft(gid):
     if current_user.is_authenticated:  # 이미 로그인했다면 바로 내 결과로 옮겨서 이어 간다
         return redirect(_claim_url(d))
     return render_template("ai/draft.html", d=d, data=d.data, sources=d.source_list, guest=True,
-                           claim_url=_claim_url(d),
-                           compare_url=url_for("mix.guest_compare", gid=d.id, t=d.token))
+                           claim_url=_claim_url(d), vote_url=url_for("mix.guest_vote", gid=d.id),
+                           compare_url=url_for("mix.guest_compare", gid=d.id, t=d.token),
+                           **_result_ctx(d, events.log_for_guest(d.id)))
 
 
 @bp.route("/ai/try/<int:gid>/compare")

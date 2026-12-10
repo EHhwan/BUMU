@@ -126,21 +126,138 @@
     });
   }
 
-  // ---------- 상세: 조리 모드 · 텍스트 복사 ----------
+  // ---------- 상세: 요리 모드 (단계별 큰 글씨 · 화면 꺼짐 방지 · 단계 속 시간으로 타이머) ----------
   var recipeData = $('#recipe-data') ? JSON.parse($('#recipe-data').textContent) : null;
-  var cookIndex = 0;
-  function renderCook() {
-    $('#cook-title').textContent = '조리 모드 · ' + (cookIndex + 1) + ' / ' + recipeData.steps.length;
-    $('#cook-step').textContent = recipeData.steps[cookIndex];
-    $('#cook-prev').disabled = cookIndex === 0;
-    $('#cook-next').textContent = cookIndex === recipeData.steps.length - 1 ? '조리 마치기' : '다음 단계';
+  var cook = $('#cook-dialog');
+  var cookIndex = 0, wakeLock = null, timers = [];
+  // 단계 글에서 시간 찾기: '3분', '1시간 30분', '30초', '2~3분'(긴 쪽)
+  function findTimes(text) {
+    var out = [], seen = {}, re = /(?:(\d+)\s*시간\s*)?(?:(\d+)\s*(?:~|-)\s*)?(\d+)\s*(분|초)|(\d+)\s*시간/g, m;
+    while ((m = re.exec(text))) {
+      var sec;
+      if (m[5]) sec = Number(m[5]) * 3600;
+      else sec = (m[1] ? Number(m[1]) * 3600 : 0) + Number(m[3]) * (m[4] === '분' ? 60 : 1);
+      if (sec >= 10 && sec <= 6 * 3600 && !seen[sec]) { seen[sec] = 1; out.push({sec: sec, label: m[0].replace(/\s+/g, ' ').trim()}); }
+    }
+    return out.slice(0, 3);
   }
-  if (recipeData) {
-    $$('[data-cook]').forEach(function (b) { b.addEventListener('click', function () { cookIndex = 0; renderCook(); $('#cook-dialog').showModal(); }); });
-    $('#cook-prev').addEventListener('click', function () { cookIndex--; renderCook(); });
+  function clock(sec) {
+    var h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60;
+    return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0');
+  }
+  function beep() {
+    try {
+      var ctx = new (window.AudioContext || window.webkitAudioContext)();
+      [0, .35, .7].forEach(function (t) {
+        var o = ctx.createOscillator(), g = ctx.createGain();
+        o.frequency.value = 880; o.connect(g); g.connect(ctx.destination);
+        g.gain.setValueAtTime(.25, ctx.currentTime + t); g.gain.exponentialRampToValueAtTime(.001, ctx.currentTime + t + .3);
+        o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + .3);
+      });
+    } catch (e) {}
+    if (navigator.vibrate) navigator.vibrate([300, 150, 300, 150, 300]);
+  }
+  function renderTimers() {
+    var box = $('#cook-timers');
+    box.textContent = '';
+    timers.forEach(function (t) {
+      var left = Math.max(0, Math.round((t.end - Date.now()) / 1000));
+      var chip = el('button', 'rm-cook-timer' + (left === 0 ? ' is-done' : ''), (left === 0 ? '⏰ ' + t.label + ' 끝!' : '⏱ ' + clock(left)));
+      chip.type = 'button';
+      chip.setAttribute('aria-label', left === 0 ? t.label + ' 타이머 끝. 눌러서 닫기' : t.label + ' 타이머 ' + clock(left) + ' 남음. 눌러서 멈추기');
+      chip.addEventListener('click', function () { timers.splice(timers.indexOf(t), 1); renderTimers(); });
+      box.appendChild(chip);
+    });
+    box.hidden = !timers.length;
+  }
+  setInterval(function () {
+    if (!timers.length) return;
+    timers.forEach(function (t) {
+      if (!t.rang && Date.now() >= t.end) { t.rang = true; beep(); toast(t.label + '이 지났어요.'); }
+    });
+    renderTimers();
+  }, 1000);
+  function lockScreen() {
+    if (!('wakeLock' in navigator) || !cook.open) return;
+    navigator.wakeLock.request('screen').then(function (l) { wakeLock = l; $('#cook-awake').hidden = false; }).catch(function () {});
+  }
+  function unlockScreen() { if (wakeLock) { wakeLock.release().catch(function () {}); wakeLock = null; } }
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && cook && cook.open) lockScreen(); });
+  function renderCook() {
+    var steps = recipeData.steps, n = steps.length, text = steps[cookIndex];
+    $('#cook-count').textContent = (cookIndex + 1) + ' / ' + n;
+    $('#cook-bar').style.width = ((cookIndex + 1) / n * 100) + '%';
+    $('#cook-step').textContent = text;
+    var img = $('#cook-img'), src = (recipeData.step_images || [])[cookIndex];
+    img.hidden = !src;
+    if (src) { img.src = src; img.alt = (cookIndex + 1) + '단계 사진'; }
+    var tbox = $('#cook-step-timers');
+    tbox.textContent = '';
+    findTimes(text).forEach(function (t) {
+      var b = el('button', 'rm-btn rm-btn-secondary', '⏱ ' + t.label + ' 타이머');
+      b.type = 'button';
+      b.addEventListener('click', function () {
+        timers.push({end: Date.now() + t.sec * 1000, label: t.label, rang: false});
+        renderTimers();
+        toast(t.label + ' 타이머를 시작했어요. 화면 위에 남은 시간이 보여요.');
+      });
+      tbox.appendChild(b);
+    });
+    $('#cook-prev').disabled = cookIndex === 0;
+    $('#cook-next').textContent = cookIndex === n - 1 ? '다 만들었어요' : '다음 단계 →';
+  }
+  function cookIngredients() {
+    var ul = $('#cook-ing-list');
+    ul.textContent = '';
+    $$('#detail-ingredients tr').forEach(function (tr) {
+      var li = el('li');
+      li.appendChild(el('span', '', tr.cells[0].innerText.trim()));
+      li.appendChild(el('b', '', tr.cells[1].innerText.trim()));
+      ul.appendChild(li);
+    });
+    var sv = $('#detail-servings');
+    $('#cook-ing-servings').textContent = (sv ? sv.dataset.value : recipeData.servings) + '인분 기준';
+  }
+  function openCook() {
+    cookIndex = 0;
+    renderCook();
+    cookIngredients();
+    $('#cook-ing').hidden = true;
+    cook.showModal();
+    lockScreen();
+    rmEvent('cook_open');
+  }
+  if (recipeData && cook) {
+    $$('[data-cook]').forEach(function (b) { b.addEventListener('click', openCook); });
+    $('#cook-prev').addEventListener('click', function () { if (cookIndex > 0) { cookIndex--; renderCook(); } });
     $('#cook-next').addEventListener('click', function () {
-      if (cookIndex === recipeData.steps.length - 1) { $('#cook-dialog').close(); toast('모든 조리 단계를 확인했어요.'); }
-      else { cookIndex++; renderCook(); }
+      if (cookIndex === recipeData.steps.length - 1) {
+        cook.close();
+        rmEvent('cook_finish');
+        toast('수고했어요! 아래 ‘만들어 봤어요’에 별점과 사진을 남겨 주세요.');
+        var rv = document.getElementById('reviews');
+        if (rv) rv.scrollIntoView({behavior: 'smooth'});
+      } else { cookIndex++; renderCook(); }
+    });
+    $('#cook-ing-toggle').addEventListener('click', function () {
+      var box = $('#cook-ing');
+      box.hidden = !box.hidden;
+      this.setAttribute('aria-expanded', String(!box.hidden));
+    });
+    cook.addEventListener('close', unlockScreen);
+    cook.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowRight') $('#cook-next').click();
+      if (e.key === 'ArrowLeft' && cookIndex > 0) $('#cook-prev').click();
+    });
+    var sx = null;  // 옆으로 밀어서 넘기기
+    cook.addEventListener('touchstart', function (e) { sx = e.touches[0].clientX; }, {passive: true});
+    cook.addEventListener('touchend', function (e) {
+      if (sx === null) return;
+      var dx = e.changedTouches[0].clientX - sx;
+      sx = null;
+      if (Math.abs(dx) < 60) return;
+      if (dx < 0 && cookIndex < recipeData.steps.length - 1) { cookIndex++; renderCook(); }
+      if (dx > 0 && cookIndex > 0) { cookIndex--; renderCook(); }
     });
     $('[data-copy-recipe]').addEventListener('click', function () {
       var servings = detailStepper ? Number(detailStepper.dataset.value) : recipeData.servings;

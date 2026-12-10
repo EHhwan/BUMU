@@ -223,20 +223,41 @@
   <a class="rm-btn rm-action-main" href="{{ mix_url }}">{{ mix_label }}</a>
 </div>
 
-<dialog class="rm-dialog" id="cook-dialog" aria-labelledby="cook-title">
-  <h2 id="cook-title">조리 모드</h2>
-  <p class="rm-small rm-muted">{{ r.title }}</p>
-  <div class="rm-cook-step" id="cook-step" aria-live="polite"></div>
-  <div class="d-flex justify-content-between gap-2 mt-3">
-    <button type="button" class="rm-btn rm-btn-secondary" id="cook-prev">이전 단계</button>
-    <button type="button" class="rm-btn" id="cook-next">다음 단계</button>
+<dialog class="rm-cook" id="cook-dialog" aria-labelledby="cook-title">
+  <div class="rm-cook-inner">
+    <header class="rm-cook-head">
+      <div class="rm-cook-titles">
+        <h2 id="cook-title">요리 모드</h2>
+        <p>{{ r.title }} · <span id="cook-count"></span><span id="cook-awake" class="rm-cook-awake" hidden> · 화면 꺼짐 방지 중</span></p>
+      </div>
+      <button type="button" class="rm-btn rm-btn-secondary rm-btn-sm" id="cook-ing-toggle" aria-expanded="false" aria-controls="cook-ing">재료</button>
+      <button type="button" class="rm-cook-close" data-close aria-label="요리 모드 닫기">×</button>
+    </header>
+    <div class="rm-cook-progress" aria-hidden="true"><span id="cook-bar"></span></div>
+    <div class="rm-cook-timers" id="cook-timers" aria-live="polite" hidden></div>
+    <section class="rm-cook-ing" id="cook-ing" hidden aria-label="재료">
+      <p class="rm-small rm-muted mb-2" id="cook-ing-servings"></p>
+      <ul id="cook-ing-list"></ul>
+    </section>
+    <div class="rm-cook-body">
+      <div class="rm-cook-content">
+        <p class="rm-cook-step" id="cook-step" aria-live="polite"></p>
+        <div class="rm-cook-step-timers" id="cook-step-timers"></div>
+        <img id="cook-img" class="rm-cook-img" alt="" hidden>
+      </div>
+    </div>
+    <footer class="rm-cook-nav">
+      <button type="button" class="rm-btn rm-btn-secondary" id="cook-prev">← 이전</button>
+      <button type="button" class="rm-btn" id="cook-next">다음 단계 →</button>
+    </footer>
+    <p class="rm-cook-hint">옆으로 밀거나 ← → 키로 넘길 수 있어요. 단계에 시간이 있으면 타이머 버튼이 생겨요.</p>
   </div>
-  <div class="rm-end-row"><button type="button" class="rm-btn rm-btn-quiet" data-close>닫기</button></div>
 </dialog>
 
 <script type="application/json" id="recipe-data">{{ {
   "title": r.title, "servings": r.servings, "cook_time_min": r.cook_time_min, "author": r.author_label,
   "steps": r.steps|map(attribute='content')|list,
+  "step_images": r.step_images,
   "ingredients": r.ingredients|map(attribute='name')|list
 }|tojson }}</script>
 {% endblock %}

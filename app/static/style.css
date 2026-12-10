@@ -317,7 +317,6 @@ textarea.form-control { min-height: 96px; }
 .rm-sources li { margin: 4px 0; }
 .rm-sources a { text-decoration: underline; text-underline-offset: 3px; }
 .rm-visibility { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; padding: 12px 14px; border: 1px solid var(--rm-line); border-radius: var(--rm-r-md); background: var(--rm-soft); font-size: 14px; }
-.rm-cook-step { font-size: 22px; line-height: 1.7; padding: 20px; background: var(--rm-peach-tint); border: 1px solid #f6cfb6; border-radius: var(--rm-r-md); margin-top: 12px; color: var(--rm-ink); }
 
 /* ---------- 대화상자 ---------- */
 .rm-dialog { max-width: 640px; width: calc(100% - 32px); padding: 24px; border: 1px solid var(--rm-line); border-radius: var(--rm-r-xl); color: var(--rm-body); background: var(--rm-canvas); box-shadow: var(--rm-shadow-lg); }
@@ -555,7 +554,6 @@ mark.rm-ink { background: linear-gradient(transparent 30%, var(--rm-mint-tint) 3
   .rm-compare-sources { grid-template-columns: 1fr; gap: 8px; }
   .rm-sub-pair { grid-template-columns: 1fr; gap: 2px; }
   .rm-sub-arrow { text-align: left; line-height: 1; }
-  .rm-cook-step { font-size: 20px; }
   .rm-footer-inner { grid-template-columns: 1fr; padding: 24px 16px; gap: 16px; }
   .rm-nutrition dd { font-size: 20px; }
   .rm-inline-stats strong { font-size: 26px; }
@@ -1198,3 +1196,41 @@ body.rm-drawer-open { overflow: hidden; }
 /* ---------- 작성자 이름 → 작성자 페이지 ---------- */
 .rm-author-link { color: inherit; text-decoration: none; }
 .rm-author-link:hover, .rm-author-link:focus-visible { color: var(--rm-ink); text-decoration: underline; text-underline-offset: 3px; }
+
+/* ---------- 요리 모드: 전체 화면, 큰 글씨, 타이머 ---------- */
+.rm-cook { width: 100%; max-width: 760px; height: min(92vh, 860px); max-height: none; padding: 0; border: 1px solid var(--rm-line);
+  border-radius: var(--rm-r-xl); background: var(--rm-canvas); color: var(--rm-body); box-shadow: var(--rm-shadow-lg); }
+.rm-cook::backdrop { background: rgba(20, 18, 14, .55); }
+.rm-cook-inner { height: 100%; display: flex; flex-direction: column; padding: 18px 22px 14px; gap: 10px; }
+.rm-cook-head { display: flex; align-items: center; gap: 10px; }
+.rm-cook-titles { flex: 1; min-width: 0; }
+.rm-cook-titles h2 { margin: 0; font-size: 15px; font-weight: 600; color: var(--rm-muted); }
+.rm-cook-titles p { margin: 2px 0 0; font-size: 16px; font-weight: 700; color: var(--rm-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rm-cook-awake { font-weight: 500; font-size: 13px; color: var(--rm-mint-text); }
+.rm-cook-close { flex: none; width: 44px; height: 44px; border-radius: 999px; border: 1px solid var(--rm-line); background: var(--rm-surface); font-size: 24px; line-height: 1; color: var(--rm-ink); }
+.rm-cook-progress { height: 6px; border-radius: 999px; background: var(--rm-strong); overflow: hidden; }
+.rm-cook-progress span { display: block; height: 100%; background: var(--rm-ink); transition: width .2s ease-out; }
+.rm-cook-timers { display: flex; flex-wrap: wrap; gap: 6px; }
+.rm-cook-timer { border: 0; border-radius: 999px; padding: 6px 14px; font-weight: 700; font-variant-numeric: tabular-nums; background: var(--rm-ochre-tint); color: var(--rm-ochre-text); }
+.rm-cook-timer.is-done { background: var(--rm-danger); color: #fff; animation: rm-pulse 1s infinite; }
+@keyframes rm-pulse { 50% { opacity: .6; } }
+.rm-cook-ing { padding: 12px 14px; border-radius: var(--rm-r-md); background: var(--rm-surface); border: 1px solid var(--rm-line); max-height: 40%; overflow: auto; }
+.rm-cook-ing ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 4px 16px; }
+.rm-cook-ing li { display: flex; justify-content: space-between; gap: 8px; font-size: 16px; padding: 4px 0; border-bottom: 1px solid var(--rm-divider); }
+.rm-cook-body { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; }
+.rm-cook-content { margin-block: auto; display: grid; gap: 14px; }  /* 공간이 남으면 가운데, 넘치면 위에서부터 (글이 잘리지 않게) */
+.rm-cook-img[hidden] { display: none; }
+.rm-cook-img { width: 100%; max-height: 42vh; object-fit: cover; border-radius: var(--rm-r-lg); background: var(--rm-card); }
+.rm-cook-step { margin: 0; font-size: 28px; line-height: 1.55; letter-spacing: -.01em; color: var(--rm-ink); font-weight: 500; white-space: pre-line; }
+.rm-cook-step-timers { display: flex; flex-wrap: wrap; gap: 8px; }
+.rm-cook-nav { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; }
+.rm-cook-nav .rm-btn { min-height: 56px; font-size: 18px; }
+.rm-cook-hint { margin: 0; text-align: center; font-size: 13px; color: var(--rm-caption); }
+@media (max-width: 767px) {
+  .rm-cook { max-width: none; width: 100%; height: 100%; max-height: 100%; margin: 0; border: 0; border-radius: 0; }
+  .rm-cook-inner { padding: calc(12px + env(safe-area-inset-top)) 16px calc(12px + env(safe-area-inset-bottom)); }
+  .rm-cook-step { font-size: 24px; }
+  .rm-cook-img { max-height: 28vh; }
+  .rm-cook-ing { max-height: 32vh; }
+  .rm-cook-hint { display: none; }
+}

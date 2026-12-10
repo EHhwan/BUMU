@@ -23,7 +23,7 @@
 | 전체 코드 | 이 저장소 | |
 | AI 기능 설명 | 무엇을 Gemini로 했는지, 왜 AI가 필요했는지 | [보고서 5장](docs/보고서.md#5-ai-기능-설명) |
 | 검증 기록 | AI 협업 검증 체크리스트, AI가 만든 초안과 직접 확인·수정한 내용 비교 (16건) | [검증 체크리스트](docs/검증_체크리스트.md) · [보고서 8장](docs/보고서.md#8-검증-기록-ai가-만든-초안-vs-내가-확인수정한-것) |
-| 테스트 | 자동 테스트 300개 통과 (SQLite·PostgreSQL) | [`tests/`](tests) |
+| 테스트 | 자동 테스트 301개 통과 (SQLite·PostgreSQL) | [`tests/`](tests) |
 
 ## 주요 기능
 
@@ -87,6 +87,7 @@ python run.py                         → http://127.0.0.1:5000
 | `ADMIN_USERNAMES` | (선택) 방문 통계(`/stats`)를 볼 수 있는 아이디. 사이트에 가입한 내 아이디를 넣는다. 부적절한 후기도 지울 수 있다 |
 | `SUPABASE_URL` / `SUPABASE_SERVICE_KEY` / `SUPABASE_BUCKET` | (배포 시 권장) 후기 사진 저장소. Supabase 프로젝트 주소·서버용 비밀 키·공개 버킷 이름(기본 `review-photos`). 비워 두면 사진을 DB에 저장 |
 | `CONTACT_EMAIL` | (선택) 사이트 하단 '문의·제휴' 메일. 비워 두면 표시하지 않음 |
+| `KAKAO_JS_KEY` | (선택) 카카오톡 공유 버튼. developers.kakao.com 앱의 **JavaScript 키**(Web 플랫폼에 사이트 도메인 등록). 없으면 버튼이 안 보임 |
 | `PRIVACY_OFFICER` | (선택) 개인정보 처리방침의 개인정보 보호책임자 이름(실명). 공개 저장소에 남지 않게 환경변수로만 넣음 |
 | `SITE_URL` | (선택) 사이트 주소. 검색용 대표 주소(canonical)·공유 미리보기·`sitemap.xml`에 쓴다. 비워 두면 접속한 주소 |
 | `GOOGLE_SITE_VERIFICATION` / `NAVER_SITE_VERIFICATION` | (선택) 구글 서치 콘솔·네이버 서치어드바이저 사이트 확인 값 (HTML 태그의 content 값) |
@@ -130,7 +131,7 @@ app/
   auth.py              회원가입, 로그인, 로그아웃
   models.py            DB 테이블
   templates/, static/  화면
-tests/                 자동 테스트 300개
+tests/                 자동 테스트 301개
 docs/
   보고서.md / .docx    최종 보고서
   검증_체크리스트.md   AI 협업 검증 체크리스트

@@ -1098,3 +1098,7 @@ body.rm-drawer-open { overflow: hidden; }
 .rm-day-rows tbody tr:hover, .rm-day-rows tbody tr:focus-within { background: var(--rm-lavender-tint); }
 .rm-day-rows tbody tr:hover td:first-child a { color: var(--rm-lavender-text); text-decoration: underline; }
 .rm-day-rows td:first-child a { color: var(--rm-ink); font-weight: 600; text-decoration: none; }
+
+/* 카카오톡 공유 버튼 (카카오 브랜드 노랑) */
+.rm-btn-kakao { background: #fee500; border-color: #fee500; color: rgba(0, 0, 0, .85); }
+.rm-btn-kakao:hover { background: #f5dc00; border-color: #f5dc00; color: #000; }

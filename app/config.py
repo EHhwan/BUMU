@@ -44,6 +44,8 @@ class Config:
     CONTACT_EMAIL = os.environ.get("CONTACT_EMAIL", "").strip()
     # 개인정보 처리방침의 '개인정보 보호책임자' 이름 (실명). 공개 저장소에 남지 않게 코드가 아니라 환경변수로 넣는다
     PRIVACY_OFFICER = os.environ.get("PRIVACY_OFFICER", "").strip()
+    # 카카오톡 공유용 JavaScript 키 (developers.kakao.com → 앱 키). 웹에 공개되는 키이고, 등록한 도메인에서만 동작한다
+    KAKAO_JS_KEY = os.environ.get("KAKAO_JS_KEY", "").strip()
 
     # 방문 통계(/stats)를 볼 수 있는 아이디. 쉼표로 여러 개 (예: ADMIN_USERNAMES=myid)
     ADMIN_USERNAMES = {n.strip().lower() for n in os.environ.get("ADMIN_USERNAMES", "").split(",") if n.strip()}

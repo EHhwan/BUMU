@@ -28,6 +28,7 @@ EVENTS = {
     "shop_bought": "장보기에서 샀어요",
     "shop_copy": "장보기 목록 복사",
     "share_open": "공유 창 열기",
+    "share_kakao": "카카오톡으로 보내기",
     "share_link": "링크 공유·복사",
     "share_image": "공유 이미지 저장",
 }
@@ -129,7 +130,7 @@ def mix_summary(days=30):
 
 
 # 화면에서 눌렀다고만 알려 주는 행동 (복사·공유). 서버에서 일어나는 일이 없어서 브라우저가 따로 알린다.
-CLIENT_EVENTS = {"shop_copy", "share_open", "share_link", "share_image"}
+CLIENT_EVENTS = {"shop_copy", "share_open", "share_kakao", "share_link", "share_image"}
 
 
 @bp.post("/events/<name>")

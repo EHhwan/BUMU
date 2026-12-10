@@ -65,3 +65,12 @@ def test_long_korean_title_wraps(app):
         lines = _wrap(d, "아주아주긴이름의버섯크림김치볶음밥과대파달걀덮밥의만남을축하하는특별한한그릇요리", _font(True, 52), 530, 3)
         assert len(lines) == 3 and lines[-1].endswith("…")
         assert all(d.textlength(x, font=_font(True, 52)) <= 530 for x in lines)
+
+
+def test_kakao_button_only_with_key(app, client):
+    html = client.get("/").get_data(as_text=True)
+    assert 'name="kakao-key"' not in html and "data-share-kakao" in html  # 버튼은 있지만 키가 없으면 JS 가 숨김
+    app.config["KAKAO_JS_KEY"] = "test-js-key"
+    html = client.get("/").get_data(as_text=True)
+    assert '<meta name="kakao-key" content="test-js-key">' in html
+    assert client.post("/events/share_kakao", headers={"Accept-Language": "ko", "User-Agent": "Mozilla/5.0"}).status_code == 200

@@ -727,10 +727,50 @@ function rmShare(opt) {
   linkBtn.onclick = function () { window.rmCopy(opt.url); rmEvent('share_link'); };
   textBtn.onclick = function () { window.rmCopy(opt.text); rmEvent(opt.textEvent || 'share_link'); };
   dl.onclick = function () { rmEvent('share_image'); };
+  var kakaoBtn = q('[data-share-kakao]');
+  kakaoBtn.hidden = !document.querySelector('meta[name="kakao-key"]');
+  kakaoBtn.onclick = function () { rmKakao(opt); };
   rmEvent('share_open');
   if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
 }
 window.rmShare = rmShare;
+
+// ---------- 카카오톡 공유: 버튼을 누를 때만 카카오 SDK 를 불러온다 (다른 화면은 느려지지 않게) ----------
+var KAKAO_SDK = 'https://t1.kakaocdn.net/kakao_js_sdk/2.7.2/kakao.min.js';
+function loadKakao(done) {
+  if (window.Kakao && window.Kakao.isInitialized && window.Kakao.isInitialized()) { done(); return; }
+  var key = document.querySelector('meta[name="kakao-key"]');
+  if (!key) return;
+  var s = document.createElement('script');
+  s.src = KAKAO_SDK; s.crossOrigin = 'anonymous';
+  s.onload = function () {
+    try { if (!window.Kakao.isInitialized()) window.Kakao.init(key.content); done(); }
+    catch (e) { window.rmToast('카카오톡 공유를 준비하지 못했어요. 링크 복사를 써 주세요.'); }
+  };
+  s.onerror = function () { window.rmToast('카카오톡 공유를 불러오지 못했어요. 링크 복사를 써 주세요.'); };
+  document.head.appendChild(s);
+}
+function absUrl(u) { try { return new URL(u, location.origin).href; } catch (e) { return u; } }
+function rmKakao(opt) {
+  loadKakao(function () {
+    var site = location.origin + '/';
+    var link = opt.url ? {mobileWebUrl: opt.url, webUrl: opt.url} : {mobileWebUrl: site, webUrl: site};
+    try {
+      if (opt.image) {  // 레시피: 공유 카드 그림 + 제목 + [레시피 보기]
+        window.Kakao.Share.sendDefault({
+          objectType: 'feed',
+          content: {title: opt.title || '버무', description: (opt.text || '').slice(0, 200), imageUrl: absUrl(opt.image),
+                    imageWidth: 1200, imageHeight: 630, link: link},
+          buttons: [{title: '레시피 보기', link: link}]
+        });
+      } else {  // 장보기 목록 등 글만
+        window.Kakao.Share.sendDefault({objectType: 'text', text: (opt.text || opt.title || '').slice(0, 200), link: link,
+                                        buttonTitle: '버무 열기'});
+      }
+      rmEvent('share_kakao');
+    } catch (e) { window.rmToast('카카오톡 공유에 실패했어요. 링크 복사를 써 주세요.'); }
+  });
+}
 document.addEventListener('click', function (e) {
   var b = e.target.closest('[data-share-url]');
   if (!b) return;

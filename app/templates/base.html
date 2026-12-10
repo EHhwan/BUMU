@@ -5,6 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="csrf-token" content="{{ csrf_token() }}">
+  {% if config.KAKAO_JS_KEY %}<meta name="kakao-key" content="{{ config.KAKAO_JS_KEY }}">{% endif %}
   <title>{% block title %}{{ SERVICE_NAME }}{% endblock %}</title>
   <meta name="description" content="{% block description %}버무, 레시피를 버무리다. 두 레시피를 AI가 조리법에 맞게 합쳐 주고, 만들어 본 사람들의 별점으로 순위를 매기는 레시피 커뮤니티.{% endblock %}">
   <link rel="canonical" href="{% block canonical %}{{ canonical_url() }}{% endblock %}">
@@ -180,7 +181,8 @@
   <img class="rm-share-img" data-share-img alt="공유 이미지 미리보기" hidden>
   <pre class="rm-share-text" data-share-text hidden></pre>
   <div class="rm-share-actions">
-    <button type="button" class="rm-btn" data-share-native hidden>휴대폰으로 공유 (카톡·문자 등)</button>
+    <button type="button" class="rm-btn rm-btn-kakao" data-share-kakao hidden>카카오톡으로 보내기</button>
+    <button type="button" class="rm-btn" data-share-native hidden>휴대폰으로 공유 (문자·다른 앱)</button>
     <button type="button" class="rm-btn rm-btn-secondary" data-share-copy-link hidden>링크 복사</button>
     <button type="button" class="rm-btn rm-btn-secondary" data-share-copy-text hidden>텍스트 복사</button>
     <a class="rm-btn rm-btn-secondary" data-share-download hidden download>이미지 저장 (인스타·스토리용)</a>

@@ -160,17 +160,11 @@
   <aside class="rm-panel rm-summary align-self-start">
     <h2>레시피 활용</h2>
     <p class="rm-small rm-muted mt-2">{{ '내 레시피에 다른 사람의 아이디어를 더해 보세요.' if is_owner else '내 레시피와 조합해 새로운 요리로 만들어 보세요.' }}</p>
+    {% set mix_url = url_for('mix.index', own=r.id) if is_owner else url_for('mix.index', other=r.id) %}
+    {% set mix_label = '이 레시피로 조합 시작' if is_owner else '이 레시피와 조합' %}
     <div class="rm-detail-actions mt-3">
-      <a class="rm-btn" href="{{ url_for('mix.index', own=r.id) if is_owner else url_for('mix.index', other=r.id) }}">{{ '이 레시피로 조합 시작' if is_owner else '이 레시피와 조합' }}</a>
-      {{ bookmark_button(r, marked, cls='rm-btn rm-btn-secondary') }}
-      {% if current_user.is_authenticated %}
-      <form method="post" action="{{ url_for('recipes.like', recipe_id=r.id) }}" data-ajax-toggle="like">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <button class="rm-btn rm-btn-secondary" aria-pressed="{{ 'true' if liked else 'false' }}"><span data-like-icon>{{ '♥' if liked else '♡' }}</span> 좋아요 <span data-like-count>{{ like_count }}</span></button>
-      </form>
-      {% else %}
-      <a class="rm-btn rm-btn-secondary" href="{{ url_for('auth.login', next=request.full_path) }}">♡ 좋아요 {{ like_count }}</a>
-      {% endif %}
+      <a class="rm-btn" href="{{ mix_url }}">{{ mix_label }}</a>
+      <button type="button" class="rm-btn rm-btn-secondary" data-cook>요리 모드로 보기</button>
       {% if current_user.is_authenticated %}
       <form method="post" action="{{ url_for('shopping.add_from_recipe', recipe_id=r.id) }}" id="shop-recipe-form">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -180,16 +174,28 @@
       {% else %}
       <a class="rm-btn rm-btn-secondary" href="{{ url_for('auth.login', next=request.full_path) }}">🛒 장보기에 담기</a>
       {% endif %}
-      {% if r.is_public %}
-      {% set mix_titles = r.sources|map(attribute='source_title')|list if r.origin == 'ai_mix' else [] %}
-      <button type="button" class="rm-btn rm-btn-secondary" data-share-url="{{ abs_url('recipes.detail', recipe_id=r.id) }}" data-share-title="{{ r.title }}"
-              data-share-desc="링크를 보내거나, 이미지를 저장해 인스타·스토리에 올려 보세요."
-              data-share-text="{{ (mix_titles[0] ~ ' + ' ~ mix_titles[1] ~ ' = ' ~ r.title) if mix_titles|length >= 2 else r.title ~ ' 레시피' }} · 버무"
-              data-share-image="{{ url_for('cards.card', recipe_id=r.id) }}" data-share-image-name="bumu-{{ r.id }}.png">↗ 공유하기</button>
-      {% endif %}
-      <button type="button" class="rm-btn rm-btn-secondary" data-cook>조리 시작</button>
-      <button type="button" class="rm-btn rm-btn-quiet" data-copy-recipe>텍스트로 복사</button>
-      <a class="rm-btn rm-btn-quiet" href="{{ url_for('main.index') }}">목록으로</a>
+      <div class="rm-action-trio">
+        {{ bookmark_button(r, marked, cls='rm-btn rm-btn-secondary') }}
+        {% if current_user.is_authenticated %}
+        <form method="post" action="{{ url_for('recipes.like', recipe_id=r.id) }}" data-ajax-toggle="like">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="rm-btn rm-btn-secondary" aria-pressed="{{ 'true' if liked else 'false' }}"><span data-like-icon>{{ '♥' if liked else '♡' }}</span> 좋아요 <span data-like-count>{{ like_count }}</span></button>
+        </form>
+        {% else %}
+        <a class="rm-btn rm-btn-secondary" href="{{ url_for('auth.login', next=request.full_path) }}">♡ 좋아요 {{ like_count }}</a>
+        {% endif %}
+        {% if r.is_public %}
+        {% set mix_titles = r.sources|map(attribute='source_title')|list if r.origin == 'ai_mix' else [] %}
+        <button type="button" class="rm-btn rm-btn-secondary" data-share-url="{{ abs_url('recipes.detail', recipe_id=r.id) }}" data-share-title="{{ r.title }}"
+                data-share-desc="링크를 보내거나, 이미지를 저장해 인스타·스토리에 올려 보세요."
+                data-share-text="{{ (mix_titles[0] ~ ' + ' ~ mix_titles[1] ~ ' = ' ~ r.title) if mix_titles|length >= 2 else r.title ~ ' 레시피' }} · 버무"
+                data-share-image="{{ url_for('cards.card', recipe_id=r.id) }}" data-share-image-name="bumu-{{ r.id }}.png">↗ 공유</button>
+        {% endif %}
+      </div>
+      <div class="rm-action-links">
+        <button type="button" class="rm-link-btn" data-copy-recipe>텍스트로 복사</button>
+        <a href="{{ url_for('main.browse') }}">목록으로</a>
+      </div>
     </div>
     {% if not is_owner %}<div class="rm-report-row">{{ report_box('recipe', r.id, '레시피') }}</div>{% endif %}
     {% if is_owner %}
@@ -209,6 +215,10 @@
     </div>
     {% endif %}
   </aside>
+</div>
+<div class="rm-action-bar rm-detail-bar" role="region" aria-label="이 레시피로 하기">
+  <button type="button" class="rm-btn rm-btn-secondary" data-cook>요리 모드</button>
+  <a class="rm-btn rm-action-main" href="{{ mix_url }}">{{ mix_label }}</a>
 </div>
 
 <dialog class="rm-dialog" id="cook-dialog" aria-labelledby="cook-title">

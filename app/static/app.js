@@ -136,7 +136,7 @@
     $('#cook-next').textContent = cookIndex === recipeData.steps.length - 1 ? '조리 마치기' : '다음 단계';
   }
   if (recipeData) {
-    $('[data-cook]').addEventListener('click', function () { cookIndex = 0; renderCook(); $('#cook-dialog').showModal(); });
+    $$('[data-cook]').forEach(function (b) { b.addEventListener('click', function () { cookIndex = 0; renderCook(); $('#cook-dialog').showModal(); }); });
     $('#cook-prev').addEventListener('click', function () { cookIndex--; renderCook(); });
     $('#cook-next').addEventListener('click', function () {
       if (cookIndex === recipeData.steps.length - 1) { $('#cook-dialog').close(); toast('모든 조리 단계를 확인했어요.'); }

@@ -58,6 +58,9 @@ def test_popular_mixes_order_and_fill(app, client, make_user, make_recipe):
     assert titles[:2] == ["후기 2개 믹스", "좋아요 3개 믹스"]
     assert titles[2:] == ["새 믹스 5", "새 믹스 4", "새 믹스 3", "새 믹스 2"]  # 나머지는 최신 AI 믹스로 채움
     assert "비공개 믹스" not in titles and "직접 쓴 레시피" not in titles
+    # 휴대폰에서는 3개만 보이고 '더 보기' (JS·CSS 가 접는다. PC 는 그대로)
+    html = client.get("/").get_data(as_text=True)
+    assert 'data-collapse' in html and 'data-more="mix-grid"' in html and "AI 믹스 3개 더 보기" in html
 
 
 def test_mix_card_shows_pair_and_badge(app, client, make_user, make_recipe):

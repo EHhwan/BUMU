@@ -668,3 +668,23 @@ document.addEventListener('error', function (e) {
     if (!drawer.hidden && window.innerWidth > 767) close();
   });
 })();
+
+// 휴대폰에서 긴 목록 접기: [data-collapse] 목록은 처음 3개만 보이고 '더 보기'로 펼친다.
+// 접는 건 CSS 가 휴대폰 너비에서만 하므로, PC 에서는 버튼도 안 보이고 모두 보인다. JS 가 없으면 그냥 다 보인다.
+(function () {
+  Array.prototype.forEach.call(document.querySelectorAll('[data-more]'), function (btn) {
+    var list = document.getElementById(btn.getAttribute('data-more'));
+    if (!list) return;
+    list.classList.add('is-collapsed');
+    btn.hidden = false;
+    btn.addEventListener('click', function () {
+      var open = list.classList.toggle('is-collapsed') === false;
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      btn.textContent = open ? btn.dataset.labelLess : btn.dataset.labelMore;
+      if (!open) {  // 접으면 목록 맨 위로 돌아가서 어디 있는지 잃지 않게
+        var top = list.getBoundingClientRect().top + window.scrollY - 90;
+        if (top < window.scrollY) window.scrollTo({top: top});
+      }
+    });
+  });
+})();

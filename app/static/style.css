@@ -918,3 +918,20 @@ body.rm-drawer-open { overflow: hidden; }
 /* ---------- 오류 화면 ---------- */
 .rm-error-search { display: flex; gap: 8px; max-width: 420px; margin: 0 auto 16px; }
 .rm-error-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-bottom: 12px; }
+
+/* ---------- 휴대폰: 인기 믹스는 작은 가로 카드 3개 + 더 보기 ---------- */
+.rm-more-btn, .rm-mobile-all { display: none; }
+@media (max-width: 575px) {
+  .rm-mixes .rm-rank-head p, .rm-mixes .rm-rank-head .rm-btn { display: none; }
+  .rm-mobile-all { display: block; margin-top: 12px; text-align: center; font-size: 14px; font-weight: 600; color: var(--rm-ink); }
+  .rm-mix-grid { gap: 10px; }
+  .rm-mix-card { flex-direction: row; align-items: stretch; }
+  .rm-mix-card .rm-rank-photo { aspect-ratio: auto; width: 112px; min-height: 96px; flex: none; }
+  .rm-mix-card .rm-mix-badge, .rm-mix-card .rm-photo-src { display: none; }
+  .rm-mix-card .rm-split-plus { width: 22px; height: 22px; font-size: 13px; }
+  .rm-mix-card .rm-rank-body { padding: 10px 12px; gap: 4px; align-content: center; min-width: 0; }
+  .rm-mix-card .rm-rank-body h3 { font-size: 16px; }
+  .rm-mix-card .rm-mix-pair { font-size: 13px; }
+  .rm-mix-grid.is-collapsed > :nth-child(n+4) { display: none; }
+  .rm-more-btn:not([hidden]) { display: flex; width: 100%; justify-content: center; margin-top: 12px; }
+}

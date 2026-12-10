@@ -105,9 +105,15 @@
     </div>
     <a class="rm-btn rm-btn-secondary" href="{{ url_with(origin='ai', sort='made') }}">AI 레시피 더 보기 <span aria-hidden="true">→</span></a>
   </div>
-  <div class="rm-mix-grid">
+  {# 휴대폰에서는 3개만 보이고 '더 보기'로 펼친다 (아래 둘러보기까지 스크롤이 너무 길어지지 않게) #}
+  <div class="rm-mix-grid" id="mix-grid" data-collapse>
     {% for r in mixes %}{{ mix_card(r, reviews.get(r.id), likes.get(r.id, 0)) }}{% endfor %}
   </div>
+  {% if mixes|length > 3 %}
+  <button type="button" class="rm-btn rm-btn-secondary rm-more-btn" data-more="mix-grid" aria-controls="mix-grid" aria-expanded="false" hidden
+          data-label-more="AI 믹스 {{ mixes|length - 3 }}개 더 보기" data-label-less="접기">AI 믹스 {{ mixes|length - 3 }}개 더 보기</button>
+  {% endif %}
+  <a class="rm-mobile-all" href="{{ url_with(origin='ai', sort='made') }}">AI 레시피 전체 보기 →</a>
 </section>
 {% endif %}
 

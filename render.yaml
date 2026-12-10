@@ -30,6 +30,8 @@ services:
         sync: false               # Supabase 서버 전용 비밀 키 (secret key). GitHub 에 올리지 않는다
       - key: SUPABASE_BUCKET
         value: review-photos      # 공개(Public) 버킷 이름
+      - key: CONTACT_EMAIL
+        sync: false               # 사이트 하단 문의 메일 (서비스 전용 메일, 선택)
       - key: SITE_URL
         sync: false               # 사이트 주소 (예: https://내서비스.onrender.com). 검색·공유 미리보기용 전체 주소에 쓴다
       - key: GOOGLE_SITE_VERIFICATION

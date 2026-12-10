@@ -36,3 +36,10 @@ def test_health_checkers_not_redirected_but_search_bots_are(app, client):
     r = client.get("/", base_url="https://recipe-mix-65dy.onrender.com",
                    headers={"User-Agent": "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"})
     assert r.status_code == 301  # 검색 로봇은 새 주소로 (검색 정보를 옮기기 위해)
+
+
+def test_contact_email_in_footer_only_when_set(app, client):
+    assert "문의·제휴" not in client.get("/").get_data(as_text=True)
+    app.config["CONTACT_EMAIL"] = "hello.bumu@example.com"
+    html = client.get("/").get_data(as_text=True)
+    assert '문의·제휴: <a href="mailto:hello.bumu@example.com">hello.bumu@example.com</a>' in html

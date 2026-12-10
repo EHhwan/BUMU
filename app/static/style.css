@@ -718,3 +718,4 @@ mark.rm-ink { background: linear-gradient(transparent 30%, var(--rm-mint-tint) 3
 .rm-photo-note { margin: -12px 0 20px; font-size: 13px; color: var(--rm-caption); }
 .rm-admin-tool { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 10px 14px; margin: 0 0 12px;
   border: 1px dashed var(--rm-line); border-radius: var(--rm-r-md); background: var(--rm-soft); }
+.rm-footer .rm-footer-contact { font-size: 13px; margin: 0 0 4px; }

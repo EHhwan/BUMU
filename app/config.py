@@ -40,6 +40,8 @@ class Config:
     # 구글 서치 콘솔·네이버 서치어드바이저 사이트 소유 확인 값 (HTML 태그 방식의 content 값만)
     GOOGLE_SITE_VERIFICATION = os.environ.get("GOOGLE_SITE_VERIFICATION", "").strip()
     NAVER_SITE_VERIFICATION = os.environ.get("NAVER_SITE_VERIFICATION", "").strip()
+    # 사이트 하단에 보여 줄 문의 메일 (서비스 전용 메일). 비워 두면 문의 줄을 보여 주지 않는다
+    CONTACT_EMAIL = os.environ.get("CONTACT_EMAIL", "").strip()
 
     # 방문 통계(/stats)를 볼 수 있는 아이디. 쉼표로 여러 개 (예: ADMIN_USERNAMES=myid)
     ADMIN_USERNAMES = {n.strip().lower() for n in os.environ.get("ADMIN_USERNAMES", "").split(",") if n.strip()}

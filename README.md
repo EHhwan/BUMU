@@ -76,6 +76,7 @@ python run.py                         → http://127.0.0.1:5000
 | `DATABASE_URL` | (선택) 비워 두면 SQLite 사용 |
 | `ADMIN_USERNAMES` | (선택) 방문 통계(`/stats`)를 볼 수 있는 아이디. 사이트에 가입한 내 아이디를 넣는다. 부적절한 후기도 지울 수 있다 |
 | `SUPABASE_URL` / `SUPABASE_SERVICE_KEY` / `SUPABASE_BUCKET` | (배포 시 권장) 후기 사진 저장소. Supabase 프로젝트 주소·서버용 비밀 키·공개 버킷 이름(기본 `review-photos`). 비워 두면 사진을 DB에 저장 |
+| `CONTACT_EMAIL` | (선택) 사이트 하단 '문의·제휴' 메일. 비워 두면 표시하지 않음 |
 | `SITE_URL` | (선택) 사이트 주소. 검색용 대표 주소(canonical)·공유 미리보기·`sitemap.xml`에 쓴다. 비워 두면 접속한 주소 |
 | `GOOGLE_SITE_VERIFICATION` / `NAVER_SITE_VERIFICATION` | (선택) 구글 서치 콘솔·네이버 서치어드바이저 사이트 확인 값 (HTML 태그의 content 값) |
 

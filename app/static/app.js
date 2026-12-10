@@ -66,6 +66,7 @@
       if (progress) {
         var steps = $$('li', progress), i = 0;
         progress.hidden = false;
+        if (progress.getBoundingClientRect().top > window.innerHeight) progress.scrollIntoView({block: 'center'});  // 휴대폰 아래 바로 눌렀을 때
         steps[0].classList.add('is-active');
         var timer = setInterval(function () {
           if (i >= steps.length - 1) { clearInterval(timer); return; }
@@ -238,6 +239,8 @@
     $('#' + kind + '-name').textContent = b.dataset.title;
     $('#' + kind + '-meta').textContent = b.dataset.meta;
     $('#summary-' + kind).textContent = b.dataset.title;
+    var barNames = $('[data-bar-names]');
+    if (barNames) barNames.textContent = $('#summary-own').textContent + ' + ' + $('#summary-other').textContent;
     $$('[data-pick="' + kind + '"]').forEach(function (x) {
       if (x.closest('dialog')) x.setAttribute('aria-current', String(x.dataset.id === b.dataset.id));
     });
@@ -256,6 +259,8 @@
   }
   function renderPair(pair) {
     if (!pairBox) return;
+    var barScore = $('[data-bar-score]');
+    if (barScore) { barScore.textContent = pair ? pair.score + '%' : ''; barScore.className = 'rm-score-badge ' + (pair ? pair.level : ''); }
     var note = $('.rm-match-note', pairBox);
     $$('.rm-match-head, .rm-match-meter, .rm-match-reasons', pairBox).forEach(function (x) { x.remove(); });
     if (!pair) return;

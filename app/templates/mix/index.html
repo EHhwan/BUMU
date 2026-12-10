@@ -107,11 +107,17 @@
 
       <div class="rm-panel">
         <div class="rm-panelhead"><span class="rm-stepnum">2</span><h2>원하는 조합</h2></div>
-        <label class="form-label" for="goal">어떤 요리로 만들까요?</label>
-        <textarea class="form-control" id="goal" name="goal" maxlength="300" placeholder="예: 김치의 맛은 살리고, 크림을 더해 부드럽게 만들어 주세요.">{{ goal }}</textarea>
-        <div class="rm-chips" aria-label="조합 목표 예시">
+        {% set example_texts = goal_examples|map(attribute=1)|list %}
+        <p class="form-label mb-1" id="goal-label">어떤 방향으로 섞을까요?</p>
+        <div class="rm-chips rm-goal-chips" role="group" aria-labelledby="goal-label">
+          <button type="button" class="rm-chip" data-goal="" aria-pressed="{{ 'true' if not goal else 'false' }}">AI에게 맡기기</button>
           {% for label, text in goal_examples %}<button type="button" class="rm-chip" data-goal="{{ text }}" aria-pressed="{{ 'true' if goal == text else 'false' }}">{{ label }}</button>{% endfor %}
         </div>
+        <details class="rm-goal-custom" {{ 'open' if goal and goal not in example_texts }}>
+          <summary>직접 입력하기</summary>
+          <label class="rm-sr-only" for="goal">원하는 조합 직접 입력</label>
+          <textarea class="form-control mt-2" id="goal" name="goal" maxlength="300" placeholder="예: 김치의 맛은 살리고, 크림을 더해 부드럽게 만들어 주세요.">{{ goal }}</textarea>
+        </details>
         <div class="rm-field">
           <div class="rm-serving-row">
             <div><span class="rm-label mb-1" id="mix-servings-label">만들 분량</span><p class="rm-small rm-muted">결과 레시피의 재료량을 이 분량에 맞춰 계산해요.</p></div>
@@ -141,6 +147,16 @@
         <li>바꾼 이유 정리하고 마무리</li>
       </ol>
     </aside>
+  </div>
+  {# 휴대폰: 어디까지 내려도 바로 만들 수 있게 아래에 고정 #}
+  <div class="rm-mix-bar">
+    <div class="rm-mix-bar-text">
+      <span data-bar-names>{{ own.title if own else '레시피 A' }} + {{ other.title if other else '레시피 B' }}</span>
+      <span class="rm-score-badge {{ pair.level if pair }}" data-bar-score>{{ pair.score ~ '%' if pair else '' }}</span>
+    </div>
+    <button class="rm-btn" {{ 'disabled' if not (own and other) or (guest and remaining == 0) }}>
+      <span class="rm-idle">만들기</span><span class="rm-loading">만드는 중…</span>
+    </button>
   </div>
 </form>
 

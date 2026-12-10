@@ -1038,3 +1038,18 @@ body.rm-drawer-open { overflow: hidden; }
   .rm-action-main { flex: 1; }
   .rm-action-main .rm-btn, .rm-action-bar > .rm-btn.rm-action-main { width: 100%; }
 }
+
+/* ---------- 믹스 화면: 방향 칩 먼저 · 휴대폰 아래 고정 바 ---------- */
+.rm-goal-chips { margin: 4px 0 8px; }
+.rm-goal-custom summary { cursor: pointer; font-size: 14px; color: var(--rm-muted); text-decoration: underline; text-underline-offset: 3px; width: fit-content; }
+.rm-goal-custom[open] summary { color: var(--rm-ink); }
+.rm-mix-bar { display: none; }
+@media (max-width: 767px) {
+  #mix-form { padding-bottom: 76px; }
+  .rm-mix-bar { display: flex; align-items: center; gap: 10px; position: fixed; left: 8px; right: 8px; z-index: 1055;
+    bottom: calc(66px + env(safe-area-inset-bottom)); padding: 8px 8px 8px 14px; border-radius: var(--rm-r-lg);
+    background: rgba(255, 253, 247, .97); border: 1px solid var(--rm-line); box-shadow: var(--rm-shadow-lg); }
+  .rm-mix-bar-text { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--rm-ink); }
+  .rm-mix-bar-text [data-bar-names] { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rm-mix-bar .rm-btn { flex: none; min-height: 44px; padding-inline: 18px; }
+}

@@ -2,6 +2,7 @@
 import os
 import sqlite3
 from datetime import timedelta
+from urllib.parse import urlsplit
 
 from flask import Flask, flash, redirect, render_template, request, url_for
 from flask_wtf.csrf import CSRFError
@@ -134,6 +135,23 @@ def create_app(overrides=None):
     def kst(value, fmt="%Y.%m.%d"):
         """DB 의 UTC 시각 → 한국 시간 문자열"""
         return (value + timedelta(hours=9)).strftime(fmt) if value else ""
+
+    @app.before_request
+    def to_main_domain():
+        """예전 주소(…onrender.com)나 www 주소로 들어오면 SITE_URL(새 도메인)의 같은 페이지로 영구 이동(301).
+        검색엔진이 예전 주소에 쌓인 정보를 새 주소로 옮기고, 검은망고 등에 남은 예전 링크도 그대로 동작한다.
+        SITE_URL 이 없으면 아무것도 하지 않는다. /healthz(서버 깨우기)와 화면 이동이 아닌 요청(POST 등)은 그대로 둔다."""
+        site = app.config.get("SITE_URL")
+        if not site or request.method not in ("GET", "HEAD") or request.path == "/healthz":
+            return None
+        want = (urlsplit(site).hostname or "").lower()
+        host = request.host.split(":")[0].lower()
+        if not want or host == want:
+            return None
+        if host.endswith(".onrender.com") or host == "www." + want:
+            qs = request.query_string.decode("utf-8", "replace")
+            return redirect(site.rstrip("/") + request.path + (f"?{qs}" if qs else ""), 301)
+        return None
 
     @app.errorhandler(CSRFError)
     def csrf_error(_e):

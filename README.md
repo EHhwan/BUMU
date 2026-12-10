@@ -23,7 +23,7 @@
 | 전체 코드 | 이 저장소 | |
 | AI 기능 설명 | 무엇을 Gemini로 했는지, 왜 AI가 필요했는지 | [보고서 5장](docs/보고서.md#5-ai-기능-설명) |
 | 검증 기록 | AI 협업 검증 체크리스트, AI가 만든 초안과 직접 확인·수정한 내용 비교 (16건) | [검증 체크리스트](docs/검증_체크리스트.md) · [보고서 8장](docs/보고서.md#8-검증-기록-ai가-만든-초안-vs-내가-확인수정한-것) |
-| 테스트 | 자동 테스트 240개 통과 (SQLite·PostgreSQL) | [`tests/`](tests) |
+| 테스트 | 자동 테스트 243개 통과 (SQLite·PostgreSQL) | [`tests/`](tests) |
 
 ## 주요 기능
 
@@ -88,6 +88,7 @@ python run.py                         → http://127.0.0.1:5000
 - Render 환경변수에 `GEMINI_API_KEY`, `FOODSAFETY_API_KEY`, `DATABASE_URL`(Neon 주소), `ADMIN_USERNAMES`(내 아이디)를 직접 입력한다. `SECRET_KEY`는 Render가 자동으로 만든다.
 - 실행 명령: `gunicorn run:app --workers 1 --threads 4 --timeout 120` (AI 응답이 길면 1분 가까이 걸려서 120초로 늘림)
 - `git push` 하면 Render가 자동으로 다시 배포한다.
+- 새 도메인을 연결한 뒤 `SITE_URL`을 그 주소로 바꾸면, 예전 `…onrender.com`·`www` 주소로 들어온 요청은 같은 페이지로 301 이동한다 (`/healthz`·폼 제출은 제외).
 - 무료 서버는 15분 동안 접속이 없으면 잠든다. 외부 예약 호출(cron-job.org 등)로 `/healthz`를 10분마다 부르면 깨어 있다. `/healthz`는 DB를 건드리지 않아 Neon 무료 사용 시간은 줄지 않는다.
 
 ## 폴더 구조
@@ -109,7 +110,7 @@ app/
   auth.py              회원가입, 로그인, 로그아웃
   models.py            DB 테이블
   templates/, static/  화면
-tests/                 자동 테스트 240개
+tests/                 자동 테스트 243개
 docs/
   보고서.md / .docx    최종 보고서
   검증_체크리스트.md   AI 협업 검증 체크리스트

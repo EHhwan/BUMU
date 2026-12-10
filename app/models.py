@@ -239,6 +239,22 @@ class AICall(db.Model):
     at = db.Column(db.DateTime, nullable=False, default=utcnow, index=True)
 
 
+class AIRun(db.Model):
+    """AI 호출 한 번에 걸린 시간 기록 (/stats 의 'AI 응답 시간'). 어떤 작업·모델·생각 단계에서 몇 초 걸렸는지,
+    실패했는지, 다시 시도했는지를 남겨 속도 개선 전후를 숫자로 비교한다. 사용자 정보는 남기지 않는다."""
+    __tablename__ = "ai_runs"
+
+    id = db.Column(db.Integer, primary_key=True)
+    at = db.Column(db.DateTime, nullable=False, default=utcnow, index=True)
+    task = db.Column(db.String(20), nullable=False)       # mix, adapt, import, general
+    model = db.Column(db.String(60), nullable=False)
+    thinking = db.Column(db.String(20), nullable=False, default="")  # minimal, low, ... ('' = 모델 기본값)
+    ms = db.Column(db.Integer, nullable=False)            # 걸린 시간 (밀리초, 다시 시도 포함)
+    ok = db.Column(db.Boolean, nullable=False, default=True)
+    error = db.Column(db.String(20), nullable=False, default="")    # timeout, busy, quota, other
+    retried = db.Column(db.Boolean, nullable=False, default=False)
+
+
 class PantryItem(db.Model):
     """사용자가 저장해 둔 재료 (집에 늘 있는 기본 양념·자주 쓰는 재료). 보유 재료 추천 때 자동으로 함께 쓴다."""
     __tablename__ = "pantry_items"

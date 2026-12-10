@@ -15,7 +15,7 @@ from flask_login import current_user
 from sqlalchemy import func, text
 
 from .extensions import csrf, db
-from .models import AICall, DailyStat, Recipe, Review, SourceStat, User, Visitor, utcnow
+from .models import AICall, AIRun, DailyStat, Recipe, Review, SourceStat, User, Visitor, utcnow
 
 bp = Blueprint("stats", __name__)
 
@@ -399,7 +399,42 @@ def dashboard():
     from . import events  # 순환 import 를 피해 여기서
     return render_template("stats.html", periods=periods, rows=rows, totals=totals, peak=peak, detail=None,
                            sources=_source_table(today), site=current_app.config.get("SITE_URL") or request.url_root.rstrip("/"),
-                           event_rows=events.event_table(today), mix=events.mix_summary(), **common)
+                           event_rows=events.event_table(today), mix=events.mix_summary(), ai_speed=ai_speed(), **common)
+
+
+AI_TASK_LABELS = {"mix": "AI 믹스", "adapt": "보유 재료 추천", "import": "붙여넣기 정리", "general": "기타"}
+
+
+def _pct(sorted_ms, q):
+    """정렬된 값에서 q(0~1) 위치의 값 (가까운 순위 방식)"""
+    return sorted_ms[min(len(sorted_ms) - 1, int(q * len(sorted_ms)))]
+
+
+def ai_speed(days=30):
+    """최근 days 일 AI 응답 시간: 작업·모델·생각 단계별 횟수, 평균·중간·느린 10% 초, 실패·다시 시도 비율.
+    설정(모델·생각 단계)을 바꾸면 줄이 따로 생겨 전후를 비교할 수 있다. 최근에 쓴 설정이 위로 온다."""
+    since = utcnow() - timedelta(days=days)
+    groups = {}
+    for task, model, thinking, ms, ok, retried, at in db.session.execute(
+            db.select(AIRun.task, AIRun.model, AIRun.thinking, AIRun.ms, AIRun.ok, AIRun.retried, AIRun.at)
+            .where(AIRun.at >= since)):
+        g = groups.setdefault((task, model, thinking), {"ok_ms": [], "n": 0, "fail": 0, "retried": 0, "last": at})
+        g["n"] += 1
+        g["fail"] += 0 if ok else 1
+        g["retried"] += 1 if retried else 0
+        g["last"] = max(g["last"], at)
+        if ok:
+            g["ok_ms"].append(ms)
+    rows = []
+    for (task, model, thinking), g in groups.items():
+        ms = sorted(g["ok_ms"])
+        sec = lambda v: round(v / 1000, 1)  # noqa: E731
+        rows.append({"task": AI_TASK_LABELS.get(task, task), "model": model, "thinking": thinking or "기본값", "n": g["n"],
+                     "avg": sec(sum(ms) / len(ms)) if ms else None, "p50": sec(_pct(ms, 0.5)) if ms else None,
+                     "p90": sec(_pct(ms, 0.9)) if ms else None, "fail_pct": round(g["fail"] * 100 / g["n"]),
+                     "retry_pct": round(g["retried"] * 100 / g["n"]), "last": g["last"]})
+    rows.sort(key=lambda r: r["last"], reverse=True)
+    return {"days": days, "rows": rows}
 
 
 def _source_table(today):

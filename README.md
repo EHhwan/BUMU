@@ -18,12 +18,12 @@
 
 | 요구사항 | 이 프로젝트 | 위치 |
 |---|---|---|
-| Google Gemini API로 AI 기능 구현 | `google-generativeai` 패키지, `model.generate_content` 사용 | [`app/ai.py`](app/ai.py) 45·56번 줄 |
+| Google Gemini API로 AI 기능 구현 | `google-genai` 패키지, `client.models.generate_content` 사용 | [`app/ai.py`](app/ai.py) `GeminiModel` (53·70번 줄) |
 | 실제 배포 | Render(웹 서버) + Neon(PostgreSQL) | https://bumu.kr/ |
 | 전체 코드 | 이 저장소 | |
 | AI 기능 설명 | 무엇을 Gemini로 했는지, 왜 AI가 필요했는지 | [보고서 5장](docs/보고서.md#5-ai-기능-설명) |
 | 검증 기록 | AI 협업 검증 체크리스트, AI가 만든 초안과 직접 확인·수정한 내용 비교 (16건) | [검증 체크리스트](docs/검증_체크리스트.md) · [보고서 8장](docs/보고서.md#8-검증-기록-ai가-만든-초안-vs-내가-확인수정한-것) |
-| 테스트 | 자동 테스트 305개 통과 (SQLite·PostgreSQL) | [`tests/`](tests) |
+| 테스트 | 자동 테스트 313개 통과 (SQLite·PostgreSQL) | [`tests/`](tests) |
 
 ## 주요 기능
 
@@ -133,7 +133,7 @@ app/
   auth.py              회원가입, 로그인, 로그아웃
   models.py            DB 테이블
   templates/, static/  화면
-tests/                 자동 테스트 305개
+tests/                 자동 테스트 313개
 docs/
   보고서.md / .docx    최종 보고서
   검증_체크리스트.md   AI 협업 검증 체크리스트

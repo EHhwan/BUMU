@@ -32,10 +32,34 @@
   <p>{{ 'AI가 만든 재료와 순서를 확인하고 고친 뒤 저장하세요. 원본 레시피 출처가 함께 기록돼요.' if draft else '사진 없이도 재료와 조리 순서만으로 충분해요.' }}</p>
 </div>
 
+{% if not editing and not draft %}
+{# 메모·블로그 글 붙여넣기 → AI 가 칸 채우기 (등록 폼과 따로인 작은 폼) #}
+<details class="rm-panel rm-import" style="max-width:800px" {{ 'open' if (paste is defined and paste and not imported) or (paste is not defined) }}>
+  <summary>
+    <span class="rm-import-title">메모·블로그 글 붙여넣기</span>
+    <span class="rm-import-sub">적어 둔 레시피 글을 붙여 넣으면 AI가 제목, 재료와 양, 조리 순서를 아래 칸에 채워 줘요.</span>
+  </summary>
+  <form method="post" action="{{ url_for('recipes.import_text') }}" data-loading-form>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label class="rm-sr-only" for="paste">레시피 글</label>
+    <textarea id="paste" name="paste" class="form-control" rows="7" maxlength="6000" placeholder="예)
+엄마표 김치볶음밥 2인분
+밥 두 공기, 신김치 한 컵 반, 대파 반 대, 스팸 반 캔
+간장 1숟갈, 참기름 조금
+파기름 내고 스팸 볶다가 김치 넣고 3분, 밥 넣고 간장으로 간하기">{{ paste if paste is defined else '' }}</textarea>
+    <div class="rm-import-foot">
+      <span class="rm-small rm-muted">바로 저장되지 않아요. 채워진 내용을 확인한 뒤 등록하면 돼요. (3,000자까지)</span>
+      <button class="rm-btn"><span class="rm-idle">AI로 칸 채우기</span><span class="rm-loading">채우는 중…</span></button>
+    </div>
+  </form>
+</details>
+{% endif %}
+
 <form method="post" class="rm-stack" style="max-width:800px" novalidate
       action="{{ url_for('recipes.edit', recipe_id=recipe.id) if editing else url_for('recipes.new') }}">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   {% if draft %}<input type="hidden" name="draft" value="{{ draft.id }}">{% endif %}
+  {% if imported is defined and imported %}<input type="hidden" name="imported" value="1">{% endif %}
 
   <div class="rm-panel">
     <h2>기본 정보</h2>

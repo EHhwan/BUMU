@@ -1114,3 +1114,15 @@ body.rm-drawer-open { overflow: hidden; }
   .rm-source-switch .rm-source-name { font-size: 13px; }
   .rm-source-switch .rm-source-total { font-size: 18px; grid-column: auto; grid-row: auto; margin-top: 2px; }
 }
+
+/* ---------- 레시피 등록: 붙여넣기 → AI 가 칸 채우기 ---------- */
+.rm-import { margin-bottom: 16px; border-top: 4px solid var(--rm-lavender); background: var(--rm-lavender-tint); }
+.rm-import > summary { cursor: pointer; list-style: none; display: grid; gap: 4px; }
+.rm-import > summary::-webkit-details-marker { display: none; }
+.rm-import > summary::after { content: "펼치기 +"; justify-self: start; font-size: 13px; color: var(--rm-lavender-text); font-weight: 600; margin-top: 2px; }
+.rm-import[open] > summary::after { content: "접기 −"; }
+.rm-import-title { font-size: 18px; font-weight: 700; color: var(--rm-ink); }
+.rm-import-sub { font-size: 14px; color: var(--rm-muted); }
+.rm-import form { margin-top: 12px; }
+.rm-import textarea { background: var(--rm-surface); min-height: 160px; }
+.rm-import-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 10px; }

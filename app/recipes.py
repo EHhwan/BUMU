@@ -8,12 +8,12 @@ from flask_login import current_user, login_required
 from .auth import _safe_next
 from .extensions import db
 from .models import CATEGORIES, AIDraft, Bookmark, Like, Recipe, Review, ReviewPhoto
-from . import storage
+from . import ai, events, storage
 from .photos import PhotoError, prepare_photo
 from .recipe_util import parse_recipe_form
 from .seo import recipe_seo
 from .stats import is_admin
-from .services import ai_category, apply_recipe_data, card_context, own_recipe_or_403, save_draft_as_recipe, toggle, visible_recipe_or_404
+from .services import ai_category, ai_error_message, ai_rate_limited, apply_recipe_data, card_context, own_recipe_or_403, save_draft_as_recipe, toggle, visible_recipe_or_404
 
 bp = Blueprint("recipes", __name__, url_prefix="/recipes")
 
@@ -60,6 +60,8 @@ def new():
             recipe = apply_recipe_data(Recipe(author_id=current_user.id, origin="user"), data)
             db.session.add(recipe)
             db.session.commit()
+            if request.form.get("imported"):  # 붙여넣기로 채운 뒤 등록까지 했는지 (데이터 쌓기)
+                events.track("recipe_import_save")
             flash("레시피를 등록했어요.", "success")
         return redirect(url_for("recipes.detail", recipe_id=recipe.id))
 
@@ -71,6 +73,35 @@ def new():
         values = {"servings": 2, "cook_time_min": 20, "category": CATEGORIES[0], "is_public": True,
                   "ingredients": [], "steps": []}
     return render_template("recipes/form.html", values=values, draft=draft, mode="new", categories=CATEGORIES)
+
+
+@bp.post("/new/import")
+@login_required
+def import_text():
+    """메모·블로그 글을 붙여 넣으면 AI 가 제목·재료(양·단위)·순서를 등록 칸에 채운다. 저장은 사용자가 확인한 뒤에."""
+    text = (request.form.get("paste") or "").strip()
+    empty = {"servings": 2, "cook_time_min": 20, "category": CATEGORIES[0], "is_public": True, "ingredients": [], "steps": []}
+    form = lambda values, status=200, **kw: (render_template(  # noqa: E731
+        "recipes/form.html", values=values, draft=None, mode="new", categories=CATEGORIES, paste=text, **kw), status)
+    if len(text) < 10:
+        flash("레시피 글을 10자 이상 붙여 넣어 주세요.", "danger")
+        return form(empty, 400)
+    if len(text) > ai.IMPORT_MAX:
+        flash(f"글이 길어서 앞의 {ai.IMPORT_MAX:,}자만 읽었어요.", "info")
+    if ai_rate_limited():
+        flash("AI를 너무 자주 불렀어요. 1분 뒤에 다시 시도해 주세요.", "warning")
+        return form(empty, 429)
+    try:
+        data = ai.import_recipe(text)
+    except ai.NotARecipe:
+        flash("레시피 글로 보이지 않아요. 재료나 만드는 법이 들어 있는 글을 붙여 넣어 주세요.", "warning")
+        return form(empty, 422)
+    except ai.AIUnavailable as e:
+        flash(ai_error_message(e), "danger")
+        return form(empty, 503)
+    events.track("recipe_import")
+    flash("AI가 칸을 채웠어요. 글에 없던 내용은 비워 뒀으니, 확인하고 고친 뒤 등록하세요.", "success")
+    return form(data, imported=True)
 
 
 @bp.route("/<int:recipe_id>")

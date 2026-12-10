@@ -24,6 +24,8 @@ EVENTS = {
     "mix_vote_down": "결과 평가 👎",
     "pantry_ai": "보유 재료로 AI 맞춤",
     "pantry_save": "보유 재료 결과 저장",
+    "recipe_import": "붙여넣기로 칸 채우기 (AI)",
+    "recipe_import_save": "붙여넣기 후 레시피 등록",
     "shop_add": "장보기에 담기",
     "shop_bought": "장보기에서 샀어요",
     "shop_copy": "장보기 목록 복사",

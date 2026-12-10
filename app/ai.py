@@ -287,3 +287,76 @@ def mix_recipes(own, other, goal, servings):
 
 def adapt_recipe(recipe, have, missing):
     return validate_adapt(ask_json(adapt_prompt(recipe, have, missing)), recipe.servings, have)
+
+
+# ---------- 붙여넣기로 레시피 등록: 메모·블로그 글 → 등록 칸 ----------
+IMPORT_MAX = 3000  # 붙여 넣는 글 최대 길이 (글자)
+
+
+class NotARecipe(AIUnavailable):
+    """붙여 넣은 글이 레시피가 아님"""
+
+
+def import_prompt(text):
+    from .models import CATEGORIES
+    return f"""너는 레시피 글을 정리하는 도우미야. 아래 글은 사용자가 메모·블로그·메신저에 적어 둔 자기 레시피야.
+이 글의 내용만으로 레시피 등록 칸을 채워.
+
+규칙
+1. 글에 없는 재료·양·단계를 지어내지 마. 맛 표현이나 조리 팁을 새로 덧붙이지 마.
+2. 양은 숫자와 단위로 바꿔: '두 공기'→2, 공기 / '반 대'→0.5, 대 / '한 숟갈'·'1숟가락'→1, 큰술 / '티스푼'→작은술 / '한 줌'→1, 줌.
+   양이 없거나 '조금·약간'이면 quantity 는 null, unit 은 "약간". '적당히'는 quantity null, unit "적당량".
+   단위는 되도록 다음 중에서 골라: {UNIT_GUIDE}
+3. 재료 이름에는 양을 넣지 마 (예: '다진 마늘 1큰술' → 이름 '다진 마늘', 1, 큰술).
+4. 조리 순서는 글의 순서를 지켜 한 단계씩 나누고, 문장 끝은 '~해요'로 자연스럽게 다듬어. 단계 안의 시간·불 세기는 그대로 둬.
+5. 인분이 글에 없으면 2. 조리 시간이 없으면 단계를 보고 어림한 분(정수).
+6. category 는 다음 중 하나: {", ".join(CATEGORIES)}
+7. description 은 글에 있는 소개나 팁을 한두 문장으로 (없으면 빈 문자열).
+8. 글이 레시피가 아니면(재료도 만드는 법도 없음) {{"not_recipe": true}} 만 답해.
+
+JSON 하나로만 답해:
+{{
+  "title": "요리 이름 (2~40자)",
+  "description": "소개 (없으면 빈 문자열)",
+  "category": "위 목록 중 하나",
+  "servings": 인분(정수),
+  "cook_time_min": 조리 시간(분, 정수),
+  "ingredients": [{{"name": "재료명", "quantity": 숫자 또는 null, "unit": "단위"}}],
+  "steps": ["1단계", "2단계"]
+}}
+
+레시피 글:
+<<<
+{text}
+>>>"""
+
+
+def validate_import(raw):
+    """AI 답 → 등록 폼 값. 재료나 순서가 비어도 받아 준다 (사용자가 채우면 됨)."""
+    from .models import CATEGORIES
+    from .recipe_util import guess_category
+    if not isinstance(raw, dict):
+        raise AIUnavailable("AI 답이 JSON 객체가 아니에요.")
+    if raw.get("not_recipe"):
+        raise NotARecipe("레시피 글이 아니에요.")
+    title = _text(raw.get("title"), 60)
+    steps = raw.get("steps") if isinstance(raw.get("steps"), list) else []
+    steps = [x for x in (_text(v, 500) for v in steps[:30]) if x]
+    ingredients = _ingredients(raw.get("ingredients") or [], "재료", required=False)
+    if not title and not ingredients and not steps:
+        raise NotARecipe("레시피 내용이 없어요.")
+
+    def whole(value, default, low, high):
+        try:
+            return min(high, max(low, int(float(value))))
+        except (TypeError, ValueError):
+            return default
+    category = raw.get("category") if raw.get("category") in CATEGORIES else guess_category(title, "기타")
+    return {"title": title, "description": _text(raw.get("description"), 1000), "category": category,
+            "servings": whole(raw.get("servings"), 2, 1, 20), "cook_time_min": whole(raw.get("cook_time_min"), 20, 1, 600),
+            "ingredients": ingredients, "steps": steps, "is_public": True}
+
+
+def import_recipe(text):
+    text = (text or "").strip()[:IMPORT_MAX]
+    return validate_import(ask_json(import_prompt(text)))

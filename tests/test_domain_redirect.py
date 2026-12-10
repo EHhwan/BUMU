@@ -26,3 +26,13 @@ def test_new_domain_and_special_cases_not_redirected(app, client):
 def test_no_site_url_no_redirect(app, client):
     app.config["SITE_URL"] = ""
     assert get(client, "/", "recipe-mix-65dy.onrender.com").status_code == 200
+
+
+def test_health_checkers_not_redirected_but_search_bots_are(app, client):
+    app.config["SITE_URL"] = "https://bumu.kr"
+    for ua in ("Render/1.0", "UptimeRobot/2.0", "cron-job.org", "kube-probe/1.27"):
+        r = client.get("/", base_url="https://recipe-mix-65dy.onrender.com", headers={"User-Agent": ua})
+        assert r.status_code == 200, ua  # 배포 상태 검사가 '/' 를 불러도 실패하지 않게
+    r = client.get("/", base_url="https://recipe-mix-65dy.onrender.com",
+                   headers={"User-Agent": "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"})
+    assert r.status_code == 301  # 검색 로봇은 새 주소로 (검색 정보를 옮기기 위해)

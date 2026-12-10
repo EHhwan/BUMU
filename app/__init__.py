@@ -1,5 +1,6 @@
 """버무(레시피를 버무리다) - Flask 앱을 만드는 곳 (application factory). 처음 이름은 '레시피 믹스'."""
 import os
+import re
 import sqlite3
 from datetime import timedelta
 from urllib.parse import urlsplit
@@ -17,6 +18,9 @@ except ImportError:
 
 from .config import Config, database_url
 from .extensions import csrf, db, login_manager
+
+# Render 상태 검사·모니터링 도구의 User-Agent (새 도메인으로 넘기지 않는다). 검색 로봇(Googlebot 등)은 넘긴다.
+HEALTH_UA = re.compile(r"render/|health|uptime|monitor|kube-probe|cron-job", re.I)
 
 SERVICE_NAME = "버무"
 SERVICE_TAGLINE = "레시피를 버무리다"
@@ -144,6 +148,9 @@ def create_app(overrides=None):
         SITE_URL 이 없으면 아무것도 하지 않는다. /healthz(서버 깨우기)와 화면 이동이 아닌 요청(POST 등)은 그대로 둔다."""
         site = app.config.get("SITE_URL")
         if not site or request.method not in ("GET", "HEAD") or request.path == "/healthz":
+            return None
+        # Render 상태 검사·모니터링 도구는 301 을 '응답 없음'으로 보고 배포를 실패 처리할 수 있으므로 그대로 200 을 준다
+        if HEALTH_UA.search(request.user_agent.string or ""):
             return None
         want = (urlsplit(site).hostname or "").lower()
         host = request.host.split(":")[0].lower()

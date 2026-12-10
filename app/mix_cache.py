@@ -9,7 +9,7 @@ from .extensions import db
 from .models import MixCache, utcnow
 
 MAX_AGE_DAYS = 30
-VERSION = 1  # 프롬프트나 결과 형식을 바꾸면 올려서 예전 결과를 쓰지 않게 한다
+VERSION = 2  # 프롬프트나 결과 형식을 바꾸면 올려서 예전 결과를 쓰지 않게 한다
 
 
 def _stamp(r):

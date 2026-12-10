@@ -250,6 +250,16 @@ def clear_checked():
     return redirect(url_for("shopping.index"))
 
 
+@bp.post("/shopping/clear-all")
+@login_required
+def clear_all():
+    """장보기 목록을 모두 비운다. 이미 보유 재료로 옮겨진 재료는 보유 재료에 그대로 둔다."""
+    n = db.session.execute(db.delete(ShoppingItem).where(ShoppingItem.user_id == current_user.id)).rowcount
+    db.session.commit()
+    flash(f"장보기 목록 {n}개를 모두 지웠어요. (보유 재료에는 그대로 있어요)" if n else "지울 재료가 없어요.", "info")
+    return redirect(url_for("shopping.index"))
+
+
 @bp.post("/shopping/<int:item_id>/delete")
 @login_required
 def delete(item_id):

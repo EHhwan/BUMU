@@ -154,3 +154,27 @@ def test_merge_amount_sums_same_units():
     assert merge_amount("400ml", "1컵") == "400ml + 1컵"
     assert merge_amount("400ml + 1컵", "1컵") == "400ml + 2컵"
     assert merge_amount("약간", "약간") == "약간" and merge_amount("", "2개") == "2개" and merge_amount("200g", "") == "200g"
+
+
+def test_clear_all_keeps_pantry(app, client, make_user):
+    """전체 삭제는 내 장보기 목록만 비우고, 보유 재료로 옮겨진 재료와 다른 사람 목록은 그대로 둔다."""
+    uid = make_user("cook01")
+    other = make_user("cook02", nickname="다른사람")
+    login(client)
+    client.post("/shopping/add", data={"name": "우유"}, headers=UA)
+    client.post("/shopping/add", data={"name": "달걀"}, headers=UA)
+    with app.app_context():
+        first = db.session.scalars(db.select(ShoppingItem).where(ShoppingItem.user_id == uid)).first()
+        db.session.add(ShoppingItem(user_id=other, key="버터", name="버터"))
+        db.session.commit()
+        first_id = first.id
+    client.post(f"/shopping/{first_id}/toggle", headers=UA)  # 하나는 샀어요 → 보유 재료로
+    page = client.get("/shopping", headers=UA).get_data(as_text=True)
+    assert "목록 전체 삭제" in page and "2개를 모두 지울까요" in page
+    res = client.post("/shopping/clear-all", headers=UA, follow_redirects=True)
+    assert "장보기 목록 2개를 모두 지웠어요" in res.get_data(as_text=True)
+    with app.app_context():
+        assert db.session.scalar(db.select(db.func.count()).select_from(ShoppingItem).where(ShoppingItem.user_id == uid)) == 0
+        assert db.session.scalar(db.select(db.func.count()).select_from(ShoppingItem).where(ShoppingItem.user_id == other)) == 1
+        assert db.session.scalar(db.select(db.func.count()).select_from(PantryItem).where(PantryItem.user_id == uid)) == 1
+    assert "목록 전체 삭제" not in client.get("/shopping", headers=UA).get_data(as_text=True)  # 빈 목록에는 버튼이 없다

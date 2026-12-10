@@ -982,6 +982,7 @@ body.rm-drawer-open { overflow: hidden; }
 .rm-shop-add .form-control { flex: 1 1 160px; }
 .rm-shop-add .rm-shop-amount-input { flex: 0 1 120px; }
 .rm-shop-actions { display: grid; gap: 8px; margin-top: 12px; }
+.rm-shop-clear:hover, .rm-shop-clear:focus-visible { color: var(--rm-danger); background: transparent; }
 .rm-saved-chip form + form { margin-left: -4px; }
 
 /* ---------- 공유 창 ---------- */

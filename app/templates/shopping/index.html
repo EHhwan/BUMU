@@ -75,6 +75,13 @@
       <button type="button" class="rm-btn rm-btn-secondary rm-btn-wide" data-shop-copy="all" {{ 'disabled' if not (todo or done) }}>전체 복사 (텍스트)</button>
       <button type="button" class="rm-btn rm-btn-secondary rm-btn-wide" data-shop-share {{ 'disabled' if not todo }}>공유하기</button>
     </div>
+    {% if todo or done %}
+    <form method="post" action="{{ url_for('shopping.clear_all') }}" class="mt-2"
+          data-confirm="장보기 목록 {{ (todo|length) + (done|length) }}개를 모두 지울까요? 보유 재료에는 그대로 남아요.">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="rm-btn rm-btn-quiet rm-btn-wide rm-shop-clear">목록 전체 삭제</button>
+    </form>
+    {% endif %}
     <p class="rm-small rm-muted mt-3 mb-0"><a href="{{ url_for('pantry.index') }}">보유 재료 보기 →</a></p>
   </aside>
 </div>

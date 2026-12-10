@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% from "_macros.html" import field with context %}
+{% block title %}계정 설정 · {{ SERVICE_NAME }}{% endblock %}
+
+{% block content %}
+<div class="rm-page-heading">
+  <div class="rm-eyebrow"><a href="{{ url_for('main.mypage') }}">내 레시피</a> › 계정 설정</div>
+  <h1>계정 설정</h1>
+  <p>아이디 <b>@{{ current_user.username }}</b> · {{ current_user.created_at|kst }} 가입. 아이디는 바꿀 수 없어요.</p>
+</div>
+
+<div class="rm-settings">
+  <section class="rm-panel" id="nickname" aria-labelledby="nick-title">
+    <h2 id="nick-title" class="h5">닉네임</h2>
+    <p class="rm-small rm-muted">레시피와 후기에 작성자로 보이는 이름이에요. 바꾸면 지금까지 쓴 글에도 새 닉네임이 보여요. (다른 사람의 AI 믹스에 적힌 원본 작성자 이름은 그때 이름 그대로 남아요)</p>
+    <form method="post" action="{{ url_for('account.change_nickname') }}" novalidate>
+      {{ nick_form.hidden_tag() }}
+      {{ field(nick_form.nickname, help="2~12자", maxlength=12, autocomplete="nickname") }}
+      {{ nick_form.submit(class="rm-btn mt-3") }}
+    </form>
+  </section>
+
+  <section class="rm-panel" id="password" aria-labelledby="pw-title">
+    <h2 id="pw-title" class="h5">비밀번호 바꾸기</h2>
+    <p class="rm-small rm-muted">바꾸면 지금 쓰는 기기는 로그인이 유지되고, 다른 기기에서는 로그아웃돼요.</p>
+    <form method="post" action="{{ url_for('account.change_password') }}" novalidate>
+      {{ pw_form.hidden_tag() }}
+      {{ field(pw_form.current, autocomplete="current-password", maxlength=64) }}
+      {{ field(pw_form.password, help="8자 이상", autocomplete="new-password", maxlength=64) }}
+      {{ field(pw_form.password2, autocomplete="new-password", maxlength=64) }}
+      {{ pw_form.submit(class="rm-btn mt-3") }}
+    </form>
+  </section>
+
+  <section class="rm-panel rm-danger-zone" id="delete" aria-labelledby="del-title">
+    <h2 id="del-title" class="h5">회원 탈퇴</h2>
+    {% if is_admin() %}
+    <p class="rm-small rm-muted mb-0">관리자 계정은 여기서 탈퇴할 수 없어요.</p>
+    {% else %}
+    <p class="rm-small">탈퇴하면 바로 아래 정보가 <b>모두 지워지고 되돌릴 수 없어요.</b></p>
+    <ul class="rm-small rm-muted">
+      <li>내가 올린 레시피(공개·비공개, AI로 만든 레시피 포함)와 거기에 달린 후기</li>
+      <li>내가 쓴 ‘만들어 봤어요’ 후기와 사진</li>
+      <li>좋아요·즐겨찾기·저장한 재료, AI 결과 임시 보관</li>
+    </ul>
+    <p class="rm-small rm-muted">같은 아이디로 다시 가입할 수 있지만, 지워진 내용은 돌아오지 않아요.</p>
+    <form method="post" action="{{ url_for('account.delete') }}" novalidate data-confirm="정말 탈퇴할까요? 모든 레시피와 후기가 지워져요.">
+      {{ del_form.hidden_tag() }}
+      {{ field(del_form.password, autocomplete="current-password", maxlength=64) }}
+      <div class="form-check mt-3">
+        {{ del_form.confirm(class="form-check-input" ~ (" is-invalid" if del_form.confirm.errors else "")) }}
+        {{ del_form.confirm.label(class="form-check-label rm-small") }}
+        {% for e in del_form.confirm.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
+      </div>
+      {{ del_form.submit(class="rm-btn rm-btn-danger mt-3") }}
+    </form>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

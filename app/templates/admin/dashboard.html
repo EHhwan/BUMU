@@ -48,6 +48,7 @@
       <li>가입자<b>{{ totals.users }}명{% if totals.blocked %} (정지 {{ totals.blocked }}){% endif %}</b></li>
       <li>커뮤니티 레시피<b>{{ totals.community }}개 (AI {{ totals.ai }})</b></li>
       <li>후기<b>{{ totals.reviews }}개 (사진 {{ totals.photo_reviews }})</b></li>
+      <li><a href="{{ url_for('admin.reports') }}">처리 전 신고</a><b class="{{ 'rm-warn' if totals.reports }}">{{ totals.reports }}건</b></li>
     </ul>
   </section>
 </div>

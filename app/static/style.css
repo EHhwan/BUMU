@@ -867,3 +867,54 @@ body.rm-drawer-open { overflow: hidden; }
   .rm-menu-btn svg { width: 26px; height: 26px; }
 }
 @media (prefers-reduced-motion: reduce) { .rm-drawer-panel, .rm-drawer-backdrop { transition: none; } }
+
+/* ---------- 약관·처리방침 ---------- */
+.rm-legal { max-width: 760px; margin: 8px auto 32px; font-size: 16px; line-height: 1.75; }
+.rm-legal h1 { margin: 8px 0 16px; }
+.rm-legal h2 { font-size: 20px; margin: 32px 0 10px; scroll-margin-top: 80px; }
+.rm-legal ul, .rm-legal ol { padding-left: 20px; }
+.rm-legal li + li { margin-top: 4px; }
+.rm-legal-toc { padding: 14px 18px; border: 1px solid var(--rm-line); border-radius: var(--rm-r-md); background: var(--rm-surface); font-size: 15px; }
+.rm-legal-toc ol { margin: 0; columns: 2; column-gap: 24px; line-height: 1.5; }
+.rm-legal-toc li + li { margin-top: 2px; }
+.rm-legal-scroll { overflow-x: auto; }
+.rm-legal-table { width: 100%; border-collapse: collapse; font-size: 15px; margin: 8px 0; min-width: 520px; }
+.rm-legal-table th, .rm-legal-table td { border: 1px solid var(--rm-line); padding: 8px 10px; vertical-align: top; text-align: left; }
+.rm-legal-table th { background: var(--rm-card); white-space: nowrap; }
+.rm-legal-table td:first-child { white-space: nowrap; font-weight: 600; }
+@media (max-width: 575px) { .rm-legal-toc ol { columns: 1; } .rm-legal-table { min-width: 0; } .rm-legal-table td:first-child { white-space: normal; } }
+.rm-footer-legal { margin: 8px 0 0; font-size: 14px; }
+.rm-footer-legal a { color: inherit; }
+.rm-drawer-legal { margin: 12px 0 0; font-size: 13px; color: var(--rm-muted); }
+.rm-drawer-legal a { color: inherit; }
+
+/* ---------- 계정 설정 ---------- */
+.rm-settings { display: grid; gap: 16px; max-width: 640px; }
+.rm-settings .rm-panel { padding: 20px 24px; }
+.rm-danger-zone { border-color: #f1c4bd; }
+.rm-danger-zone h2 { color: #b3261e; }
+
+/* ---------- 신고 ---------- */
+.rm-report { font-size: 13px; color: var(--rm-caption); margin-top: 6px; }
+.rm-report > summary { cursor: pointer; display: inline-block; list-style: none; padding: 2px 0; }
+.rm-report > summary::-webkit-details-marker { display: none; }
+.rm-report > summary:hover, .rm-report-login:hover { color: var(--rm-ink); text-decoration: underline; }
+.rm-report[open] > summary { color: var(--rm-ink); font-weight: 600; }
+.rm-report form { margin-top: 8px; padding: 12px; border: 1px solid var(--rm-line); border-radius: var(--rm-r-md); background: var(--rm-surface); color: var(--rm-body); max-width: 420px; }
+.rm-report fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 2px; }
+.rm-report legend { margin-bottom: 4px; color: var(--rm-ink); font-weight: 600; }
+.rm-report-reason { display: flex; gap: 8px; align-items: center; min-height: 32px; font-size: 14px; }
+.rm-report-login { font-size: 13px; color: var(--rm-caption); display: inline-block; margin-top: 6px; }
+.rm-report-row { margin-top: 12px; text-align: right; }
+.rm-report-row .rm-report form { text-align: left; margin-left: auto; }
+.rm-report-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
+.rm-report-item { padding: 14px 16px; border: 1px solid var(--rm-line); border-radius: var(--rm-r-md); background: var(--rm-surface); }
+.rm-report-item.is-done { opacity: .7; }
+.rm-report-top { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 6px; }
+.rm-report-target { padding: 8px 10px; background: var(--rm-soft); border-radius: var(--rm-r-sm, 8px); margin: 6px 0 10px; }
+.rm-report-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.rm-badge-warn { background: #fde4e1; color: #b3261e; border-color: #f1c4bd; }
+
+/* ---------- 오류 화면 ---------- */
+.rm-error-search { display: flex; gap: 8px; max-width: 420px; margin: 0 auto 16px; }
+.rm-error-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-bottom: 12px; }

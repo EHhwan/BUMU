@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import meta, made, stars, recipe_photo, stepper, ingredient_table, bookmark_button, substitution_list with context %}
+{% from "_macros.html" import meta, made, stars, recipe_photo, stepper, ingredient_table, bookmark_button, substitution_list, report_box with context %}
 {% block title %}{{ seo.title }}{% endblock %}
 {% block description %}{{ seo.description }}{% endblock %}
 {% block og_type %}article{% endblock %}
@@ -141,6 +141,7 @@
           <div class="rm-review-body">
             <div class="rm-review-top">{{ stars(v.rating) }}<strong>{{ v.user.nickname }}</strong>{% if v.user_id == r.author_id %}<span class="rm-badge rm-badge-neutral">작성자</span>{% endif %}<span class="rm-small rm-muted">{{ v.updated_at|kst }}</span></div>
             {% if v.comment %}<p>{{ v.comment }}</p>{% endif %}
+            {% if current_user.id != v.user_id %}{{ report_box('review', v.id, '후기') }}{% endif %}
             {% if is_admin() and current_user.id != v.user_id %}
             <form method="post" action="{{ url_for('recipes.review_delete', recipe_id=r.id) }}" data-confirm="이 후기를 지울까요? (관리자)">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -174,6 +175,7 @@
       <button type="button" class="rm-btn rm-btn-quiet" data-copy-recipe>텍스트로 복사</button>
       <a class="rm-btn rm-btn-quiet" href="{{ url_for('main.index') }}">목록으로</a>
     </div>
+    {% if not is_owner %}<div class="rm-report-row">{{ report_box('recipe', r.id, '레시피') }}</div>{% endif %}
     {% if is_owner %}
     <div class="rm-visibility">
       <span>{{ '커뮤니티 공개' if r.is_public else '나만 보기' }}</span>

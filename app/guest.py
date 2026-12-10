@@ -50,6 +50,9 @@ def remaining_today():
     return max(0, GUEST_DAILY_LIMIT - used)
 
 
+KEEP_DAYS = 30
+
+
 def try_use():
     """체험 1회를 쓸 수 있으면 기록하고 (기록 id, None), 아니면 (None, 이유) — 이유: 'daily' | 'busy'"""
     since = _today_start_utc()
@@ -59,6 +62,8 @@ def try_use():
         return None, "daily"
     if _count(GuestAICall.at >= utcnow() - timedelta(seconds=60)) >= GUEST_GLOBAL_PER_MIN:
         return None, "busy"
+    # 오래된 체험 기록은 지운다 (개인정보 처리방침: 30일 보관)
+    db.session.execute(db.delete(GuestAICall).where(GuestAICall.at < utcnow() - timedelta(days=KEEP_DAYS)))
     call = GuestAICall(session_key=s, ip_key=ip)
     db.session.add(call)
     db.session.commit()

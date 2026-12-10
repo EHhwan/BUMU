@@ -34,7 +34,7 @@ def client(app):
 def register(client, username="cook01", nickname="요리왕", password="password123", password2=None):
     return client.post("/register", data={
         "username": username, "nickname": nickname,
-        "password": password, "password2": password if password2 is None else password2,
+        "password": password, "password2": password if password2 is None else password2, "agree": "y",
     })
 
 

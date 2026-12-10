@@ -1,4 +1,5 @@
 """데이터 모델: 사용자, 레시피(재료·조리 순서), 좋아요, 즐겨찾기, AI 레시피 출처, AI 결과 임시 보관."""
+import hashlib
 import json
 from datetime import datetime, timezone
 
@@ -32,6 +33,14 @@ class User(UserMixin, db.Model):
 
     def check_password(self, password):
         return check_password_hash(self.password_hash, password)
+
+    @property
+    def session_token(self):
+        """로그인 상태(세션·로그인 유지 쿠키)에 함께 넣는 값. 비밀번호를 바꾸면 달라져서, 다른 기기의 로그인이 풀린다."""
+        return hashlib.sha256(self.password_hash.encode()).hexdigest()[:16]
+
+    def get_id(self):
+        return f"{self.id}.{self.session_token}"
 
 
 # 관리자(ADMIN_USERNAMES)가 올린 AI 레시피는 개인 닉네임 대신 서비스 이름으로 보여 준다 (운영 콘텐츠)
@@ -361,3 +370,29 @@ class MixCache(db.Model):
     payload = db.Column(db.Text, nullable=False)
     hits = db.Column(db.Integer, nullable=False, default=0)
     created_at = db.Column(db.DateTime, nullable=False, default=utcnow, index=True)
+
+
+class Report(db.Model):
+    """신고: 레시피·후기가 스팸·욕설·저작권 침해 등일 때 회원이 알린다. 관리 화면에서 처리한다.
+    대상이 지워져도 신고 기록은 남긴다 (target_id 는 외래 키가 아님)."""
+    __tablename__ = "reports"
+    __table_args__ = (db.UniqueConstraint("reporter_id", "target_type", "target_id", name="uq_report_once"),)
+
+    REASONS = {"spam": "스팸·광고", "abuse": "욕설·불쾌한 내용", "copyright": "남의 사진·글 무단 사용",
+               "privacy": "개인정보 노출", "danger": "위험하거나 잘못된 조리법", "etc": "기타"}
+    TARGETS = ("recipe", "review")
+
+    id = db.Column(db.Integer, primary_key=True)
+    reporter_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"), index=True)
+    target_type = db.Column(db.String(10), nullable=False)
+    target_id = db.Column(db.Integer, nullable=False, index=True)
+    reason = db.Column(db.String(20), nullable=False)
+    detail = db.Column(db.String(300), nullable=False, default="")
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+    resolved_at = db.Column(db.DateTime)  # 처리한 시각 (없으면 아직 처리 전)
+
+    reporter = db.relationship("User")
+
+    @property
+    def reason_label(self):
+        return self.REASONS.get(self.reason, self.reason)

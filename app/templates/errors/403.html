@@ -6,6 +6,6 @@
   <p class="rm-code">403</p>
   <h1>권한이 없어요</h1>
   <p class="rm-muted mb-4">작성자만 수정하거나 삭제할 수 있는 레시피예요.</p>
-  <a class="rm-btn rm-btn-secondary" href="{{ url_for('main.index') }}">레시피 둘러보기</a>
+  {% include "errors/_actions.html" %}
 </div>
 {% endblock %}

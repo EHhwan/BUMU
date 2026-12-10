@@ -36,6 +36,8 @@ class RegisterForm(FlaskForm):
         DataRequired("비밀번호를 한 번 더 입력해 주세요."),
         EqualTo("password", message="비밀번호가 서로 달라요."),
     ])
+    agree = BooleanField("만 14세 이상이며, 이용약관과 개인정보 처리방침에 동의해요.",
+                         validators=[DataRequired("가입하려면 동의가 필요해요.")])
     submit = SubmitField("가입하기")
 
     def validate_username(self, field):
@@ -43,10 +45,18 @@ class RegisterForm(FlaskForm):
             raise ValidationError("이미 사용 중인 아이디예요.")
 
     def validate_nickname(self, field):
-        if "".join(field.data.split()).lower() in RESERVED_NICKNAMES:
-            raise ValidationError("쓸 수 없는 닉네임이에요. 다른 닉네임을 골라 주세요.")
-        if db.session.scalar(db.select(User.id).filter_by(nickname=field.data)):
-            raise ValidationError("이미 사용 중인 닉네임이에요.")
+        check_nickname(field.data)
+
+
+def check_nickname(nickname, me=None):
+    """닉네임 검사 (가입·닉네임 변경 공용): 운영자로 오해할 이름 금지, 다른 사람과 중복 금지 (내 것은 제외)"""
+    if "".join(nickname.split()).lower() in RESERVED_NICKNAMES:
+        raise ValidationError("쓸 수 없는 닉네임이에요. 다른 닉네임을 골라 주세요.")
+    stmt = db.select(User.id).filter_by(nickname=nickname)
+    if me is not None:
+        stmt = stmt.where(User.id != me.id)
+    if db.session.scalar(stmt):
+        raise ValidationError("이미 사용 중인 닉네임이에요.")
 
 
 class LoginForm(FlaskForm):
@@ -54,3 +64,32 @@ class LoginForm(FlaskForm):
     password = PasswordField("비밀번호", validators=[DataRequired("비밀번호를 입력해 주세요.")])
     remember = BooleanField("로그인 유지")
     submit = SubmitField("로그인")
+
+
+# ---------- 계정 설정 (마이페이지) ----------
+class NicknameForm(FlaskForm):
+    nickname = StringField("새 닉네임", filters=[_strip], validators=[
+        DataRequired("닉네임을 입력해 주세요."),
+        Length(2, 12, message="닉네임은 2~12자예요."),
+    ])
+    submit = SubmitField("닉네임 바꾸기")
+
+
+class PasswordChangeForm(FlaskForm):
+    current = PasswordField("지금 비밀번호", validators=[DataRequired("지금 비밀번호를 입력해 주세요.")])
+    password = PasswordField("새 비밀번호", validators=[
+        DataRequired("새 비밀번호를 입력해 주세요."),
+        Length(8, 64, message="비밀번호는 8~64자예요."),
+    ])
+    password2 = PasswordField("새 비밀번호 확인", validators=[
+        DataRequired("새 비밀번호를 한 번 더 입력해 주세요."),
+        EqualTo("password", message="새 비밀번호가 서로 달라요."),
+    ])
+    submit = SubmitField("비밀번호 바꾸기")
+
+
+class DeleteAccountForm(FlaskForm):
+    password = PasswordField("비밀번호", validators=[DataRequired("비밀번호를 입력해 주세요.")])
+    confirm = BooleanField("내 레시피·후기·사진·즐겨찾기가 모두 지워지고 되돌릴 수 없다는 것을 확인했어요.",
+                           validators=[DataRequired("확인란을 체크해 주세요.")])
+    submit = SubmitField("회원 탈퇴")

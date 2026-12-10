@@ -13,6 +13,11 @@
     {{ field(form.nickname, help="레시피 작성자로 보이는 이름이에요. (2~12자)", maxlength=12) }}
     {{ field(form.password, help="8자 이상", autocomplete="new-password", maxlength=64) }}
     {{ field(form.password2, autocomplete="new-password", maxlength=64) }}
+    <div class="form-check mt-3">
+      {{ form.agree(class="form-check-input" ~ (" is-invalid" if form.agree.errors else "")) }}
+      <label class="form-check-label rm-small" for="{{ form.agree.id }}">만 14세 이상이며, <a href="{{ url_for('account.terms') }}" target="_blank">이용약관</a>과 <a href="{{ url_for('account.privacy') }}" target="_blank">개인정보 처리방침</a>에 동의해요. <span class="rm-muted">(필수)</span></label>
+      {% for e in form.agree.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
+    </div>
     {{ form.submit(class="rm-btn rm-btn-wide mt-4") }}
     <p class="rm-small rm-muted mt-3 mb-0">이미 계정이 있나요? <a href="{{ url_for('auth.login') }}">로그인</a></p>
   </form>

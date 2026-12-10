@@ -187,3 +187,26 @@
   </tbody>
 </table>
 {% endmacro %}
+
+{# 신고: 작게 접혀 있다가 누르면 이유 고르기. 로그인 전에는 로그인 링크 #}
+{% macro report_box(kind, target_id, what) %}
+{% if current_user.is_authenticated %}
+<details class="rm-report">
+  <summary>신고</summary>
+  <form method="post" action="{{ url_for('account.report', kind=kind, target_id=target_id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <fieldset>
+      <legend class="rm-small">이 {{ what }}에 어떤 문제가 있나요?</legend>
+      {% for key, label in REPORT_REASONS.items() %}
+      <label class="rm-report-reason"><input type="radio" name="reason" value="{{ key }}" required> {{ label }}</label>
+      {% endfor %}
+    </fieldset>
+    <textarea class="form-control mt-2" name="detail" maxlength="300" rows="2" placeholder="자세한 내용 (선택)" aria-label="자세한 내용"></textarea>
+    <button class="rm-btn rm-btn-secondary rm-btn-sm mt-2">신고하기</button>
+    <p class="rm-small rm-muted mt-2 mb-0">운영자만 볼 수 있고, 신고한 사람은 알리지 않아요.</p>
+  </form>
+</details>
+{% else %}
+<a class="rm-report-login" href="{{ url_for('auth.login', next=request.full_path) }}">신고</a>
+{% endif %}
+{% endmacro %}

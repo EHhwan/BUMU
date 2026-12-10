@@ -1,0 +1,10 @@
+{# 오류 화면 공통: 찾기 + 갈 곳 #}
+<form class="rm-error-search" method="get" action="{{ url_for('main.index') }}" role="search">
+  <input class="form-control" type="search" name="q" maxlength="40" placeholder="요리 이름이나 재료로 찾기" aria-label="레시피 검색">
+  <button class="rm-btn rm-btn-secondary">검색</button>
+</form>
+<div class="rm-error-actions">
+  <a class="rm-btn" href="{{ url_for('main.index') }}">홈으로</a>
+  <a class="rm-btn rm-btn-secondary" href="{{ url_for('mix.index') }}">두 레시피 섞어 보기</a>
+  <a class="rm-btn rm-btn-secondary" href="{{ url_for('pantry.index') }}">냉장고 재료로 찾기</a>
+</div>

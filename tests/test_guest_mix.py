@@ -129,7 +129,7 @@ def claim_flow(client, loc, via):
     else:
         r = client.post("/register?next=" + claim.replace("?", "%3F").replace("=", "%3D"),
                         data={"username": "newbie01", "nickname": "새내기", "password": "password123",
-                              "password2": "password123"})
+                              "password2": "password123", "agree": "y"})
     assert r.status_code == 302 and r.headers["Location"].endswith(claim.split("localhost")[-1]), r.headers["Location"]
     r = client.get(r.headers["Location"])
     assert r.status_code == 302 and "/ai/drafts/" in r.headers["Location"]

@@ -6,6 +6,6 @@
   <p class="rm-code">404</p>
   <h1>냄비가 비어 있어요</h1>
   <p class="rm-muted mb-4">찾는 페이지가 삭제됐거나 주소가 잘못됐어요. 비공개 레시피일 수도 있어요.</p>
-  <a class="rm-btn rm-btn-secondary" href="{{ url_for('main.index') }}">레시피 둘러보기</a>
+  {% include "errors/_actions.html" %}
 </div>
 {% endblock %}

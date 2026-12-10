@@ -85,6 +85,7 @@ def create_app(overrides=None):
     login_manager.login_message_category = "warning"
 
     from . import models  # noqa: F401  (create_all 이 테이블을 알 수 있게 모델을 불러온다)
+    from .account import bp as account_bp
     from .admin import bp as admin_bp
     from .auth import bp as auth_bp
     from .main import bp as main_bp
@@ -94,17 +95,22 @@ def create_app(overrides=None):
     from .seo import bp as seo_bp
     from .stats import bp as stats_bp
     from .stats import is_admin
-    for bp in (main_bp, auth_bp, recipes_bp, mix_bp, pantry_bp, stats_bp, seo_bp, admin_bp):
+    for bp in (main_bp, auth_bp, recipes_bp, mix_bp, pantry_bp, stats_bp, seo_bp, admin_bp, account_bp):
         app.register_blueprint(bp)
 
     @login_manager.user_loader
     def load_user(user_id):
-        user = db.session.get(models.User, int(user_id))
-        return None if user is None or user.is_blocked else user  # 정지되면 이미 로그인한 상태도 풀린다
+        # 저장된 값은 '번호.토큰'. 비밀번호를 바꾸면 토큰이 달라져 다른 기기의 로그인이 풀린다
+        uid, _, token = str(user_id).partition(".")
+        user = db.session.get(models.User, int(uid)) if uid.isdigit() else None
+        if user is None or user.is_blocked or token != user.session_token:
+            return None  # 정지되면 이미 로그인한 상태도 풀린다
+        return user
 
     @app.context_processor
     def inject_globals():
-        return {"SERVICE_NAME": SERVICE_NAME, "SERVICE_TAGLINE": SERVICE_TAGLINE, "is_admin": is_admin}
+        return {"SERVICE_NAME": SERVICE_NAME, "SERVICE_TAGLINE": SERVICE_TAGLINE, "is_admin": is_admin,
+                "REPORT_REASONS": models.Report.REASONS}
 
     from .ai import CHANGE_TYPES
     from .recipe_util import format_amount, format_quantity
@@ -184,7 +190,12 @@ def create_app(overrides=None):
     @app.errorhandler(500)
     def server_error(_e):
         db.session.rollback()
-        return render_template("errors/500.html"), 500
+        try:
+            return render_template("errors/500.html"), 500
+        except Exception:  # DB 가 멈춘 경우 등 오류 화면조차 못 그리면 간단한 글만
+            return ("<!doctype html><meta charset=utf-8><title>잠시 문제가 생겼어요</title>"
+                    "<p style='font-family:sans-serif;padding:32px'>잠시 문제가 생겼어요. 잠시 뒤 다시 시도해 주세요. "
+                    "<a href='/'>홈으로</a></p>"), 500
 
     with app.app_context():
         db.create_all()  # 없는 테이블만 만든다 (이미 있는 테이블·데이터는 그대로)

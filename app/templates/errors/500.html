@@ -5,7 +5,9 @@
 <div class="rm-error-page">
   <p class="rm-code">500</p>
   <h1>잠시 문제가 생겼어요</h1>
-  <p class="rm-muted mb-4">잠시 뒤 다시 시도해 주세요.</p>
-  <a class="rm-btn rm-btn-secondary" href="{{ url_for('main.index') }}">레시피 둘러보기</a>
+  <p class="rm-muted mb-4">잠시 뒤 다시 시도해 주세요. 방금 하던 일은 저장되지 않았을 수 있어요.</p>
+  <a class="rm-btn rm-btn-quiet mb-3" href="{{ request.full_path if request.method == 'GET' else url_for('main.index') }}">다시 시도</a>
+  {% include "errors/_actions.html" %}
+  <p class="rm-small rm-muted">{% if config.CONTACT_EMAIL %}계속 이러면 <a href="mailto:{{ config.CONTACT_EMAIL }}">{{ config.CONTACT_EMAIL }}</a>로 알려 주세요.{% endif %}</p>
 </div>
 {% endblock %}

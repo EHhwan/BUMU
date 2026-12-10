@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}신고 관리 · {{ SERVICE_NAME }}{% endblock %}
+{% block content %}
+{% include "admin/_tabs.html" %}
+<div class="rm-chips mb-3">
+  <a class="rm-chip" aria-pressed="{{ 'false' if show_all else 'true' }}" href="{{ url_for('admin.reports') }}">처리 전 {{ open_count }}</a>
+  <a class="rm-chip" aria-pressed="{{ 'true' if show_all else 'false' }}" href="{{ url_for('admin.reports', all=1) }}">모든 신고</a>
+</div>
+<p class="rm-small rm-muted">문제가 있으면 레시피를 비공개로 돌리거나 삭제하고, 문제가 없으면 ‘처리 완료’를 누르세요. 처리 완료는 같은 대상의 신고를 한꺼번에 닫아요.</p>
+<ul class="rm-report-list">
+  {% for rep in page.items %}
+  {% set rec = recipes.get(rep.target_id) if rep.target_type == 'recipe' else None %}
+  {% set rev = reviews.get(rep.target_id) if rep.target_type == 'review' else None %}
+  <li class="rm-report-item{{ ' is-done' if rep.resolved_at }}">
+    <div class="rm-report-top">
+      <span class="rm-badge {{ 'rm-badge-neutral' if rep.resolved_at else 'rm-badge-warn' }}">{{ '처리 완료' if rep.resolved_at else '처리 전' }}</span>
+      <strong>{{ rep.reason_label }}</strong>
+      <span class="rm-small rm-muted">{{ '레시피' if rep.target_type == 'recipe' else '후기' }} · {{ rep.reporter.nickname if rep.reporter else '탈퇴한 회원' }} · {{ rep.created_at|kst('%Y.%m.%d %H:%M') }}</span>
+    </div>
+    {% if rep.detail %}<p class="mb-1">“{{ rep.detail }}”</p>{% endif %}
+    <div class="rm-report-target">
+      {% if rec %}
+        <a href="{{ url_for('recipes.detail', recipe_id=rec.id) }}">{{ rec.title }}</a> <span class="rm-small rm-muted">{{ rec.author.nickname }} · {{ '공개' if rec.is_public else '나만 보기' }}</span>
+      {% elif rev %}
+        <a href="{{ url_for('recipes.detail', recipe_id=rev.recipe_id) }}#reviews">{{ rev.recipe.title }}</a>의 후기 <span class="rm-small rm-muted">{{ rev.user.nickname }} · ★{{ rev.rating }}</span>
+        {% if rev.comment %}<p class="rm-small mb-0">“{{ rev.comment }}”</p>{% endif %}
+        {% if rev.photo_src %}<a href="{{ rev.photo_src }}" target="_blank" rel="noopener" class="rm-small">사진 보기</a>{% endif %}
+      {% else %}
+        <span class="rm-muted">이미 삭제된 {{ '레시피' if rep.target_type == 'recipe' else '후기' }}예요.</span>
+      {% endif %}
+    </div>
+    <div class="rm-report-actions">
+      {% if rec and rec.origin != 'public' %}
+      <form method="post" action="{{ url_for('admin.recipe_visibility', recipe_id=rec.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ request.full_path }}"><button class="rm-btn rm-btn-secondary rm-btn-sm">{{ '비공개로' if rec.is_public else '공개로' }}</button></form>
+      <form method="post" action="{{ url_for('admin.recipe_delete', recipe_id=rec.id) }}" data-confirm="‘{{ rec.title }}’ 레시피를 삭제할까요? 후기와 사진도 함께 지워지고 되돌릴 수 없어요."><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ request.full_path }}"><button class="rm-btn rm-btn-danger rm-btn-sm">레시피 삭제</button></form>
+      {% elif rev %}
+      <form method="post" action="{{ url_for('admin.review_delete', review_id=rev.id) }}" data-confirm="이 후기를 삭제할까요? 사진도 함께 지워져요."><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ request.full_path }}"><button class="rm-btn rm-btn-danger rm-btn-sm">후기 삭제</button></form>
+      {% endif %}
+      {% if (rec or rev) and (rec.author if rec else rev.user) %}<a class="rm-btn rm-btn-quiet rm-btn-sm" href="{{ url_for('admin.users', q=(rec.author if rec else rev.user).username) }}">작성자 보기</a>{% endif %}
+      {% if not rep.resolved_at %}
+      <form method="post" action="{{ url_for('admin.report_resolve', report_id=rep.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ request.full_path }}"><button class="rm-btn rm-btn-sm">처리 완료</button></form>
+      {% endif %}
+    </div>
+  </li>
+  {% else %}<li class="rm-muted">{{ '신고가 없어요.' if show_all else '처리할 신고가 없어요. 👍' }}</li>{% endfor %}
+</ul>
+{% include "admin/_pager.html" %}
+{% endblock %}

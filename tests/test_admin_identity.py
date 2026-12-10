@@ -54,8 +54,8 @@ def test_house_name_flows_into_new_mix_sources(app, client, make_user, make_reci
 def test_reserved_nicknames_rejected(client):
     for nick in ("관리자", "운 영 자", "ADMIN", "버무", "BUMU", "레시피 믹스", "식품의약품안전처"):
         r = client.post("/register", data={"username": "newbie01", "nickname": nick, "password": "password123",
-                                           "password2": "password123"})
+                                           "password2": "password123", "agree": "y"})
         assert r.status_code == 400 and "쓸 수 없는 닉네임" in r.get_data(as_text=True), nick
     r = client.post("/register", data={"username": "newbie01", "nickname": "요리초보", "password": "password123",
-                                       "password2": "password123"})
+                                       "password2": "password123", "agree": "y"})
     assert r.status_code == 302

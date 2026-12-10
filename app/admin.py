@@ -10,7 +10,7 @@ from sqlalchemy import func, or_
 
 from . import public_recipes, storage
 from .extensions import db
-from .models import AICall, GuestAICall, Like, Recipe, Review, User, utcnow
+from .models import AICall, GuestAICall, Like, Recipe, Report, Review, User, utcnow
 from .recipe_util import guess_category
 from .stats import is_admin
 
@@ -82,6 +82,7 @@ def dashboard():
         ("구글 서치 콘솔 확인", bool(cfg.get("GOOGLE_SITE_VERIFICATION"))),
         ("네이버 서치어드바이저 확인", bool(cfg.get("NAVER_SITE_VERIFICATION"))),
     ]
+    totals["reports"] = _count(Report, Report.resolved_at.is_(None))
     recent_reviews = db.session.scalars(db.select(Review).order_by(Review.created_at.desc()).limit(5)).all()
     recent_recipes = db.session.scalars(db.select(Recipe).where(Recipe.origin != "public")
                                         .order_by(Recipe.created_at.desc()).limit(5)).all()
@@ -187,6 +188,40 @@ def review_delete(review_id):
     storage.delete(key)
     flash("후기를 삭제했어요.", "info")
     return _back(url_for("admin.reviews"))
+
+
+# ---------- 신고 ----------
+@bp.route("/reports")
+def reports():
+    """처리 전 신고를 먼저, 같은 대상에 여러 건이면 한 줄씩 그대로 보여 준다. 대상이 이미 지워졌으면 '삭제됨'."""
+    show_all = request.args.get("all") == "1"
+    stmt = db.select(Report)
+    if not show_all:
+        stmt = stmt.where(Report.resolved_at.is_(None))
+    page = db.paginate(stmt.order_by(Report.resolved_at.is_not(None), Report.created_at.desc(), Report.id.desc()),
+                       page=request.args.get("page", 1, type=int), per_page=PER_PAGE, error_out=False)
+    ids = {"recipe": set(), "review": set()}
+    for rep in page.items:
+        ids[rep.target_type].add(rep.target_id)
+    recipes = {r.id: r for r in db.session.scalars(db.select(Recipe).where(Recipe.id.in_(ids["recipe"])))} if ids["recipe"] else {}
+    reviews = {v.id: v for v in db.session.scalars(db.select(Review).where(Review.id.in_(ids["review"])))} if ids["review"] else {}
+    open_count = _count(Report, Report.resolved_at.is_(None))
+    return render_template("admin/reports.html", tab="reports", page=page, recipes=recipes, reviews=reviews,
+                           show_all=show_all, open_count=open_count)
+
+
+@bp.post("/reports/<int:report_id>/resolve")
+def report_resolve(report_id):
+    """처리 완료 표시. 같은 대상의 다른 신고도 함께 처리 완료로 (내용을 지웠거나 문제없다고 판단한 경우)."""
+    rep = db.session.get(Report, report_id) or abort(404)
+    now = utcnow()
+    same = db.session.scalars(db.select(Report).where(Report.target_type == rep.target_type, Report.target_id == rep.target_id,
+                                                      Report.resolved_at.is_(None))).all()
+    for x in same:
+        x.resolved_at = now
+    db.session.commit()
+    flash(f"신고 {len(same)}건을 처리 완료로 표시했어요.", "info")
+    return _back(url_for("admin.reports"))
 
 
 # ---------- 사용자 ----------

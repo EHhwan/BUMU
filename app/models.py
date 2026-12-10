@@ -396,3 +396,41 @@ class Report(db.Model):
     @property
     def reason_label(self):
         return self.REASONS.get(self.reason, self.reason)
+
+
+class MixLog(db.Model):
+    """AI 믹스 한 번 = 한 줄: 어떤 두 레시피를 어떤 요청으로 섞었고, 예상 궁합은 몇이었는지, 결과를 저장·장보기·평가했는지.
+    예상 궁합 보정, 인기 조합 추천, AI 프롬프트 개선에 쓰는 데이터다.
+    회원이 탈퇴하면 user_id 만 비워서 누구인지 알 수 없게 남긴다 (개인정보 처리방침에 적음)."""
+    __tablename__ = "mix_logs"
+
+    id = db.Column(db.Integer, primary_key=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow, index=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"), index=True)
+    is_guest = db.Column(db.Boolean, nullable=False, default=False)
+    recipe_a_id = db.Column(db.Integer, db.ForeignKey("recipes.id", ondelete="SET NULL"), index=True)
+    recipe_b_id = db.Column(db.Integer, db.ForeignKey("recipes.id", ondelete="SET NULL"), index=True)
+    title_a = db.Column(db.String(100), nullable=False, default="")
+    title_b = db.Column(db.String(100), nullable=False, default="")
+    category_a = db.Column(db.String(20), nullable=False, default="")
+    category_b = db.Column(db.String(20), nullable=False, default="")
+    goal = db.Column(db.String(300), nullable=False, default="")
+    servings = db.Column(db.Integer, nullable=False, default=2)
+    predicted = db.Column(db.Integer)                    # 그때의 예상 궁합 (%)
+    cached = db.Column(db.Boolean, nullable=False, default=False)  # 같은 조합 결과를 다시 씀 (AI 안 부름)
+    result_title = db.Column(db.String(100), nullable=False, default="")
+    draft_id = db.Column(db.Integer, index=True)         # AIDraft.id (회원)
+    guest_draft_id = db.Column(db.Integer, index=True)   # GuestDraft.id (로그인 없이 체험)
+    saved_recipe_id = db.Column(db.Integer, db.ForeignKey("recipes.id", ondelete="SET NULL"))
+    shopped = db.Column(db.Boolean, nullable=False, default=False)  # 장보기에 담음
+    vote = db.Column(db.SmallInteger)                    # 👍 1 / 👎 -1
+    voted_at = db.Column(db.DateTime)
+
+
+class EventStat(db.Model):
+    """하루(한국 날짜)마다 행동 수를 센다: 믹스 화면 열기 → 만들기 → 저장·장보기·공유 같은 흐름. 누가 했는지는 남기지 않는다."""
+    __tablename__ = "event_stats"
+
+    day = db.Column(db.Date, primary_key=True)
+    name = db.Column(db.String(30), primary_key=True)
+    count = db.Column(db.Integer, nullable=False, default=0)

@@ -6,7 +6,7 @@ from flask import Blueprint, abort, flash, jsonify, redirect, render_template, r
 from flask_login import current_user, login_required
 from sqlalchemy.orm import selectinload
 
-from . import ai, guest, mix_cache
+from . import ai, events, guest, mix_cache
 from .extensions import db
 from .models import AIDraft, Recipe
 from .pairing import pair_score, partners
@@ -93,9 +93,11 @@ def _guest_index():
         if not a or not b or a.id == b.id or a.id != a_id or b.id != b_id:
             flash("조합할 레시피 두 개를 서로 다르게 골라 주세요.", "danger")
             return render_template("mix/index.html", **ctx), 400
+        events.track("mix_run")
         cached = mix_cache.get(a, b, goal, servings)
         if cached:  # 같은 조합을 누군가 이미 만들었으면 AI 를 부르지 않고 바로 (체험 횟수도 쓰지 않음)
             d = guest.new_guest_draft(cached, [source_info(a), source_info(b)], goal)
+            events.log_mix(a, b, goal, servings, cached, True, guest_draft_id=d.id)
             flash("같은 조합으로 만든 결과가 있어서 바로 불러왔어요.", "info")
             return redirect(url_for("mix.guest_draft", gid=d.id, t=d.token))
         call_id, why = guest.try_use()
@@ -115,7 +117,9 @@ def _guest_index():
             return render_template("mix/index.html", **ctx), 503
         mix_cache.put(a, b, goal, servings, result)
         d = guest.new_guest_draft(result, [source_info(a), source_info(b)], goal)
+        events.log_mix(a, b, goal, servings, result, False, guest_draft_id=d.id)
         return redirect(url_for("mix.guest_draft", gid=d.id, t=d.token))
+    events.track("mix_view")
     return render_template("mix/index.html", **ctx)
 
 
@@ -137,9 +141,11 @@ def index():
         if not own or own.id != values.get("own", type=int) or not other or other.id != values.get("other", type=int):
             flash("조합할 레시피를 다시 골라 주세요.", "danger")
             return render_template("mix/index.html", **ctx), 400
+        events.track("mix_run")
         cached = mix_cache.get(own, other, goal, servings)
         if cached:  # 같은 조합은 AI 를 부르지 않고 바로 (사용 횟수 제한에도 세지 않음)
             draft = new_draft("ai_mix", cached, [source_info(own), source_info(other)], goal)
+            events.log_mix(own, other, goal, servings, cached, True, user_id=current_user.id, draft_id=draft.id)
             flash("같은 조합으로 만든 결과가 있어서 바로 불러왔어요.", "info")
             return redirect(url_for("mix.draft", draft_id=draft.id))
         if ai_rate_limited():
@@ -152,7 +158,9 @@ def index():
             return render_template("mix/index.html", **ctx), 503
         mix_cache.put(own, other, goal, servings, result)
         draft = new_draft("ai_mix", result, [source_info(own), source_info(other)], goal)
+        events.log_mix(own, other, goal, servings, result, False, user_id=current_user.id, draft_id=draft.id)
         return redirect(url_for("mix.draft", draft_id=draft.id))
+    events.track("mix_view")
     return render_template("mix/index.html", **ctx)
 
 
@@ -259,6 +267,36 @@ def guest_claim(gid):
     db.session.add(mine)
     db.session.flush()
     d.claimed_draft_id = mine.id
+    log = events.log_for_guest(d.id)
+    if log:  # 체험 기록을 이 회원의 결과로 이어 붙인다 (저장·평가가 같은 줄에 쌓이게)
+        log.draft_id, log.user_id = mine.id, current_user.id
     db.session.commit()
     flash("방금 만든 조합 결과를 이어서 볼 수 있어요. 확인한 뒤 내 레시피로 저장하세요.", "success")
     return redirect(url_for("mix.draft", draft_id=mine.id))
+
+
+# ---------- 결과 평가 👍👎 (데이터 쌓기) ----------
+def _vote(log, back):
+    vote = request.form.get("vote", type=int)
+    if log is None or vote not in (1, -1):
+        abort(404)
+    now = events.set_vote(log, vote)
+    if request.accept_mimetypes.best == "application/json":
+        return jsonify(vote=now, message="고마워요! 다음 추천에 반영할게요." if now else "평가를 취소했어요.")
+    flash("평가 고마워요! 다음 추천에 반영할게요." if now else "평가를 취소했어요.", "success")
+    return redirect(back)
+
+
+@bp.post("/ai/drafts/<int:draft_id>/vote")
+@login_required
+def draft_vote(draft_id):
+    d = _my_draft_or_404(draft_id)
+    return _vote(events.log_for_draft(d.id), url_for("mix.draft", draft_id=d.id))
+
+
+@bp.post("/ai/try/<int:gid>/vote")
+def guest_vote(gid):
+    d = guest.guest_draft_or_none(gid, request.form.get("t", ""))
+    if d is None:
+        abort(404)
+    return _vote(events.log_for_guest(d.id), url_for("mix.guest_draft", gid=d.id, t=d.token))

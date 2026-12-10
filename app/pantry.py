@@ -8,6 +8,7 @@ from flask_login import current_user, login_required
 from sqlalchemy import or_
 
 from . import ai
+from . import events
 from .extensions import db
 from .models import Ingredient, PantryItem, Recipe
 from .recipe_util import ALIASES, BASIC_SEASONINGS, BASIC_TO_SAVE, COMMON_INGREDIENTS, normalize_name
@@ -145,6 +146,7 @@ def adapt():
         flash(ai_error_message(e), "danger")
         return redirect(back)
     draft = new_draft("ai_pantry", result, [source_info(recipe)], "보유 재료: " + ", ".join(all_have))
+    events.track("pantry_ai")
     return redirect(url_for("mix.draft", draft_id=draft.id))
 
 

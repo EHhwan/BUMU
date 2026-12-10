@@ -183,7 +183,12 @@ def save_draft_as_recipe(draft, data=None):
     db.session.add(recipe)
     db.session.flush()
     draft.saved_recipe_id = recipe.id
+    from . import events  # 순환 import 를 피해 여기서
+    log = events.log_for_draft(draft.id) if draft.kind == "ai_mix" else None
+    if log:
+        log.saved_recipe_id = recipe.id
     db.session.commit()
+    events.track("mix_save" if draft.kind == "ai_mix" else "pantry_save")
     return recipe
 
 

@@ -57,6 +57,43 @@
     예: <code>{{ site }}/?from=insta</code>, <code>{{ site }}/?from=everytime</code>, <code>{{ site }}/?from=webiz</code></span>
 </div>
 
+<h2 class="h5 mt-4">이용 흐름</h2>
+<p class="rm-small rm-muted">믹스 화면을 연 뒤 실제로 만들고, 저장·장보기·공유까지 얼마나 이어지는지예요. 운영자와 로봇은 세지 않아요.</p>
+<div class="rm-stat-scroll">
+  <table class="rm-stat-table">
+    <thead><tr><th>행동</th><th>오늘</th><th>최근 7일</th><th>최근 30일</th><th>전체</th></tr></thead>
+    <tbody>
+      {% for e in event_rows %}<tr><td>{{ e.label }}</td><td>{{ e.today }}</td><td>{{ e.week }}</td><td>{{ e.month }}</td><td>{{ e.all }}</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<h2 class="h5 mt-4">AI 믹스 기록 <span class="rm-small rm-muted">최근 {{ mix.days }}일</span></h2>
+{% if mix.total %}
+<div class="rm-admin-kpis">
+  <div class="rm-stat-card"><h2>믹스</h2><div class="rm-stat-big">{{ mix.total }}<small>번</small></div>
+    <p class="rm-small rm-muted mb-0">체험 {{ mix.guest }} · 같은 조합 재사용 {{ mix.cached }}</p></div>
+  <div class="rm-stat-card"><h2>저장</h2><div class="rm-stat-big">{{ mix.saved_pct }}<small>%</small></div>
+    <p class="rm-small rm-muted mb-0">{{ mix.saved }}번 · 장보기 {{ mix.shopped_pct }}%</p></div>
+  <div class="rm-stat-card"><h2>평가</h2><div class="rm-stat-big">👍 {{ mix.up }} <small>/ 👎 {{ mix.down }}</small></div>
+    <p class="rm-small rm-muted mb-0">평가한 비율 {{ mix.voted_pct }}%</p></div>
+  <div class="rm-stat-card"><h2>예상 궁합 확인</h2>
+    <div class="rm-stat-big">{{ mix.up_avg if mix.up_avg is not none else '-' }}<small>% 👍</small></div>
+    <p class="rm-small rm-muted mb-0">👎 받은 조합 평균 {{ mix.down_avg ~ '%' if mix.down_avg is not none else '-' }}. 👍 쪽이 높을수록 궁합 % 가 잘 맞는 거예요.</p></div>
+</div>
+<h3 class="h6 mt-3">많이 섞은 조합</h3>
+<div class="rm-stat-scroll">
+  <table class="rm-stat-table">
+    <thead><tr><th>조합</th><th>횟수</th><th>예상 궁합</th><th>👍</th><th>👎</th></tr></thead>
+    <tbody>
+      {% for t in mix.top %}<tr><td>{{ t.a }} + {{ t.b }}</td><td>{{ t.n }}</td><td>{{ t.avg ~ '%' if t.avg is not none else '-' }}</td><td>{{ t.up }}</td><td>{{ t.down }}</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<p class="text-secondary">아직 기록이 없어요. 믹스를 만들면 여기에 쌓여요.</p>
+{% endif %}
+
 <h2 class="h5 mt-4">최근 30일</h2>
 {% if rows %}
 <div class="rm-stat-scroll">

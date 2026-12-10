@@ -292,8 +292,10 @@ def dashboard():
         "users": db.session.scalar(db.select(func.count()).select_from(User)),
     }
     peak = max((r.visitors for r in rows), default=0)
+    from . import events  # 순환 import 를 피해 여기서
     return render_template("stats.html", periods=periods, rows=rows, totals=totals, peak=peak, today=today,
-                           sources=_source_table(today), site=current_app.config.get("SITE_URL") or request.url_root.rstrip("/"))
+                           sources=_source_table(today), site=current_app.config.get("SITE_URL") or request.url_root.rstrip("/"),
+                           event_rows=events.event_table(today), mix=events.mix_summary())
 
 
 def _source_table(today):

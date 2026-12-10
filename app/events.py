@@ -3,13 +3,15 @@
 - track(): 하루 단위 행동 수 (EventStat). 운영자·로봇은 세지 않는다.
 - log_mix(): AI 믹스 한 번을 MixLog 한 줄로 남긴다. 저장·장보기·평가가 생기면 같은 줄을 고친다.
 모은 데이터는 /stats 에서 보고, 나중에 예상 궁합 보정·추천·AI 개선에 쓴다."""
-from flask import has_request_context, request
+from flask import Blueprint, abort, has_request_context, jsonify, request
 from sqlalchemy import text
 
 from .extensions import db
 from .models import MixLog, utcnow
 from .pairing import pair_score
 from .stats import BOT_UA, _is_staff, today_kst
+
+bp = Blueprint("events", __name__)
 
 # 통계 화면에 보여 줄 순서와 이름
 EVENTS = {
@@ -124,3 +126,15 @@ def mix_summary(days=30):
             "up_avg": round(up_avg) if up_avg is not None else None, "down_avg": round(down_avg) if down_avg is not None else None,
             "top": [{"a": a, "b": b, "n": n, "avg": round(p) if p is not None else None, "up": u or 0, "down": d or 0}
                     for a, b, n, p, u, d in top]}
+
+
+# 화면에서 눌렀다고만 알려 주는 행동 (복사·공유). 서버에서 일어나는 일이 없어서 브라우저가 따로 알린다.
+CLIENT_EVENTS = {"shop_copy", "share_open", "share_link", "share_image"}
+
+
+@bp.post("/events/<name>")
+def client_event(name):
+    if name not in CLIENT_EVENTS:
+        abort(404)
+    track(name)
+    return jsonify(ok=True)

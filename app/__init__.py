@@ -93,9 +93,11 @@ def create_app(overrides=None):
     from .pantry import bp as pantry_bp
     from .recipes import bp as recipes_bp
     from .seo import bp as seo_bp
+    from .shopping import bp as shopping_bp
+    from .events import bp as events_bp
     from .stats import bp as stats_bp
     from .stats import is_admin
-    for bp in (main_bp, auth_bp, recipes_bp, mix_bp, pantry_bp, stats_bp, seo_bp, admin_bp, account_bp):
+    for bp in (main_bp, auth_bp, recipes_bp, mix_bp, pantry_bp, stats_bp, seo_bp, admin_bp, account_bp, shopping_bp, events_bp):
         app.register_blueprint(bp)
 
     @login_manager.user_loader

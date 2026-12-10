@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}장보기 목록 · {{ SERVICE_NAME }}{% endblock %}
+
+{% macro item_row(it) %}
+<li class="rm-shop-item{{ ' is-done' if it.checked }}" data-shop-item data-name="{{ it.name }}" data-amount="{{ it.amount }}" data-sources="{{ it.sources }}">
+  <form method="post" action="{{ url_for('shopping.toggle', item_id=it.id) }}" data-shop-toggle>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="rm-shop-check" role="checkbox" aria-checked="{{ 'true' if it.checked else 'false' }}" aria-label="{{ it.name }} 샀어요"></button>
+  </form>
+  <div class="rm-shop-text">
+    <span class="rm-shop-name">{{ it.name }}</span>{% if it.amount %}<span class="rm-shop-amount">{{ it.amount }}</span>{% endif %}
+    {% if it.sources %}<small>{{ it.sources }}</small>{% endif %}
+  </div>
+  <form method="post" action="{{ url_for('shopping.delete', item_id=it.id) }}" data-shop-delete>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="rm-shop-del" aria-label="{{ it.name }} 목록에서 빼기">×</button>
+  </form>
+</li>
+{% endmacro %}
+
+{% block content %}
+<div class="rm-page-heading">
+  <div class="rm-eyebrow"><a href="{{ url_for('pantry.index') }}">보유 재료</a> · 장보기</div>
+  <h1>장보기 목록</h1>
+  <p>산 재료를 체크하면 <b>보유 재료로 자동으로 옮겨져요.</b> 다음 ‘보유 재료 추천’에 바로 반영돼요.</p>
+</div>
+
+<div class="rm-workgrid rm-shop-grid">
+  <div class="rm-stack">
+    <section class="rm-panel" aria-labelledby="todo-title">
+      <div class="d-flex justify-content-between align-items-baseline gap-2">
+        <h2 id="todo-title" class="h5 mb-0">살 것 <span class="rm-saved-count" data-shop-left>{{ todo|length }}</span></h2>
+        {% if todo %}
+        <form method="post" action="{{ url_for('shopping.check_all') }}" data-confirm="남은 {{ todo|length }}개를 모두 샀어요로 표시하고 보유 재료에 넣을까요?">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="rm-btn rm-btn-quiet rm-btn-sm">모두 샀어요</button>
+        </form>
+        {% endif %}
+      </div>
+      {% if todo %}
+      <ul class="rm-shop-list" data-shop-list="todo">{% for it in todo %}{{ item_row(it) }}{% endfor %}</ul>
+      {% else %}
+      <p class="rm-small rm-muted mt-3 mb-0">살 재료가 없어요. AI 결과나 레시피 화면에서 <b>‘장보기에 담기’</b>를 누르면 없는 재료만 골라 담겨요.</p>
+      {% endif %}
+      <form method="post" action="{{ url_for('shopping.add_manual') }}" class="rm-shop-add">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label class="rm-sr-only" for="shop-name">직접 담을 재료</label>
+        <input id="shop-name" name="name" class="form-control" placeholder="직접 담기 · 예: 우유, 달걀" maxlength="200" required autocomplete="off">
+        <label class="rm-sr-only" for="shop-amount">양</label>
+        <input id="shop-amount" name="amount" class="form-control rm-shop-amount-input" placeholder="양 (선택)" maxlength="60" autocomplete="off">
+        <button class="rm-btn rm-btn-secondary">담기</button>
+      </form>
+    </section>
+
+    {% if done %}
+    <section class="rm-panel" aria-labelledby="done-title">
+      <div class="d-flex justify-content-between align-items-baseline gap-2">
+        <h2 id="done-title" class="h5 mb-0">산 것 <span class="rm-small rm-muted">{{ done|length }}</span></h2>
+        <form method="post" action="{{ url_for('shopping.clear_checked') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="rm-btn rm-btn-quiet rm-btn-sm">목록에서 지우기</button>
+        </form>
+      </div>
+      <p class="rm-small rm-muted mt-1">보유 재료로 옮겨졌어요. 잘못 눌렀으면 체크를 다시 눌러 되돌리세요.</p>
+      <ul class="rm-shop-list" data-shop-list="done">{% for it in done %}{{ item_row(it) }}{% endfor %}</ul>
+    </section>
+    {% endif %}
+  </div>
+
+  <aside class="rm-panel rm-summary rm-shop-side" aria-label="목록 보내기">
+    <h2>목록 보내기</h2>
+    <p class="rm-small rm-muted">마트 가는 가족에게 보내거나 메모장에 붙여 넣으세요.</p>
+    <div class="rm-shop-actions">
+      <button type="button" class="rm-btn rm-btn-wide" data-shop-copy="todo" {{ 'disabled' if not todo }}>체크 안 된 것만 복사</button>
+      <button type="button" class="rm-btn rm-btn-secondary rm-btn-wide" data-shop-copy="all" {{ 'disabled' if not (todo or done) }}>전체 복사 (텍스트)</button>
+      <button type="button" class="rm-btn rm-btn-secondary rm-btn-wide" data-shop-share {{ 'disabled' if not todo }}>공유하기</button>
+    </div>
+    <p class="rm-small rm-muted mt-3 mb-0"><a href="{{ url_for('pantry.index') }}">보유 재료 보기 →</a></p>
+  </aside>
+</div>
+{% endblock %}

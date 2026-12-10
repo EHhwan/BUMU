@@ -4,10 +4,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
   <title>{% block title %}{{ SERVICE_NAME }}{% endblock %}</title>
   <meta name="description" content="{% block description %}버무, 레시피를 버무리다. 두 레시피를 AI가 조리법에 맞게 합쳐 주고, 만들어 본 사람들의 별점으로 순위를 매기는 레시피 커뮤니티.{% endblock %}">
   <link rel="canonical" href="{% block canonical %}{{ canonical_url() }}{% endblock %}">
-  {% if request.endpoint in ('auth.login', 'auth.register', 'main.mypage', 'recipes.new', 'recipes.edit', 'stats.dashboard', 'stats.offline', 'admin.dashboard', 'admin.recipes', 'admin.reviews', 'admin.users', 'admin.reports', 'account.settings', 'mix.index', 'mix.draft', 'mix.draft_compare', 'mix.guest_draft', 'mix.guest_compare', 'pantry.index') %}<meta name="robots" content="noindex">{% endif %}
+  {% if request.endpoint in ('auth.login', 'auth.register', 'main.mypage', 'recipes.new', 'recipes.edit', 'stats.dashboard', 'stats.offline', 'admin.dashboard', 'admin.recipes', 'admin.reviews', 'admin.users', 'admin.reports', 'account.settings', 'shopping.index', 'mix.index', 'mix.draft', 'mix.draft_compare', 'mix.guest_draft', 'mix.guest_compare', 'pantry.index') %}<meta name="robots" content="noindex">{% endif %}
   {% block robots %}{% endblock %}
   <meta property="og:type" content="{% block og_type %}website{% endblock %}">
   <meta property="og:site_name" content="{{ SERVICE_NAME }}">
@@ -51,6 +52,7 @@
     <div class="rm-nav-actions">
       {% if current_user.is_authenticated %}
         {% if is_admin() %}<a class="rm-btn rm-btn-quiet rm-hide-sm" href="{{ url_for('admin.dashboard') }}">관리</a>{% endif %}
+        <a class="rm-btn rm-btn-quiet rm-hide-sm{{ ' active' if nav.startswith('shopping.') }}" href="{{ url_for('shopping.index') }}">🛒 장보기</a>
         <a class="rm-btn rm-btn-quiet rm-nav-me" href="{{ url_for('main.mypage') }}">{{ current_user.nickname }}님의 레시피</a>
         <form class="rm-hide-sm" method="post" action="{{ url_for('auth.logout') }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -93,6 +95,7 @@
       </ul>
       <ul class="rm-drawer-sub">
         {% if current_user.is_authenticated %}
+          <li><a href="{{ url_for('shopping.index') }}">🛒 장보기 목록 <small>산 재료는 보유 재료로</small></a></li>
           <li><a href="{{ url_for('main.mypage') }}">내 레시피·즐겨찾기</a></li>
           <li><a href="{{ url_for('recipes.new') }}">레시피 등록</a></li>
           <li><a href="{{ url_for('account.settings') }}">계정 설정 <small>닉네임·비밀번호·탈퇴</small></a></li>
@@ -171,6 +174,19 @@
   <button type="button" class="btn-close" data-install-close aria-label="닫기"></button>
 </div>
 <div id="rm-toast" class="rm-toast" role="status" hidden></div>
+<dialog class="rm-dialog rm-share" id="share-dialog" aria-labelledby="share-title">
+  <h2 id="share-title">공유하기</h2>
+  <p class="rm-small rm-muted" data-share-desc></p>
+  <img class="rm-share-img" data-share-img alt="공유 이미지 미리보기" hidden>
+  <pre class="rm-share-text" data-share-text hidden></pre>
+  <div class="rm-share-actions">
+    <button type="button" class="rm-btn" data-share-native hidden>휴대폰으로 공유 (카톡·문자 등)</button>
+    <button type="button" class="rm-btn rm-btn-secondary" data-share-copy-link hidden>링크 복사</button>
+    <button type="button" class="rm-btn rm-btn-secondary" data-share-copy-text hidden>텍스트 복사</button>
+    <a class="rm-btn rm-btn-secondary" data-share-download hidden download>이미지 저장 (인스타·스토리용)</a>
+  </div>
+  <div class="rm-end-row"><button type="button" class="rm-btn rm-btn-quiet" data-close>닫기</button></div>
+</dialog>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="{{ url_for('static', filename='app.js') }}"></script>

@@ -171,6 +171,15 @@
       {% else %}
       <a class="rm-btn rm-btn-secondary" href="{{ url_for('auth.login', next=request.full_path) }}">♡ 좋아요 {{ like_count }}</a>
       {% endif %}
+      {% if current_user.is_authenticated %}
+      <form method="post" action="{{ url_for('shopping.add_from_recipe', recipe_id=r.id) }}" id="shop-recipe-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="servings" value="{{ r.servings }}" data-servings-sync>
+        <button class="rm-btn rm-btn-secondary">🛒 장보기에 담기</button>
+      </form>
+      {% else %}
+      <a class="rm-btn rm-btn-secondary" href="{{ url_for('auth.login', next=request.full_path) }}">🛒 장보기에 담기</a>
+      {% endif %}
       <button type="button" class="rm-btn rm-btn-secondary" data-cook>조리 시작</button>
       <button type="button" class="rm-btn rm-btn-quiet" data-copy-recipe>텍스트로 복사</button>
       <a class="rm-btn rm-btn-quiet" href="{{ url_for('main.index') }}">목록으로</a>

@@ -434,3 +434,21 @@ class EventStat(db.Model):
     day = db.Column(db.Date, primary_key=True)
     name = db.Column(db.String(30), primary_key=True)
     count = db.Column(db.Integer, nullable=False, default=0)
+
+
+class ShoppingItem(db.Model):
+    """장보기 목록 한 줄. 체크(샀어요)하면 보유 재료(PantryItem)로 자동으로 옮긴다.
+    같은 재료를 여러 레시피에서 담으면 한 줄로 합치고, 어느 레시피 때문인지(sources)와 양(amount)을 이어 붙인다."""
+    __tablename__ = "shopping_items"
+    __table_args__ = (db.UniqueConstraint("user_id", "key", name="uq_shopping_key"),)
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    name = db.Column(db.String(40), nullable=False)
+    key = db.Column(db.String(40), nullable=False)          # 비교용 이름 (normalize_name)
+    amount = db.Column(db.String(60), nullable=False, default="")
+    sources = db.Column(db.String(200), nullable=False, default="")  # 필요한 레시피 이름 (' · ' 로 이어 붙임)
+    checked = db.Column(db.Boolean, nullable=False, default=False)
+    checked_at = db.Column(db.DateTime)
+    added_to_pantry = db.Column(db.Boolean, nullable=False, default=False)  # 체크할 때 보유 재료에 새로 넣었는지 (체크 해제 시 되돌림)
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)

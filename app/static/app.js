@@ -118,6 +118,7 @@
   if (detailStepper) {
     var base = Number(detailStepper.dataset.value);
     detailStepper.addEventListener('stepper:change', function (e) {
+      $$('[data-servings-sync]').forEach(function (inp) { inp.value = e.detail; });  // 장보기에 담을 때도 이 인분으로
       $$('#detail-ingredients [data-qty]').forEach(function (td) {
         td.textContent = rmQuantity(td.dataset.qty, td.dataset.unit, e.detail / base) + td.dataset.unit;
       });
@@ -156,6 +157,8 @@
     }
   }
   $$('[data-copy-text]').forEach(function (b) { b.addEventListener('click', function () { copyText(b.dataset.copyText); }); });
+  window.rmToast = toast;      // 아래 다른 묶음(장보기·공유)에서도 쓴다
+  window.rmCopy = copyText;
 
   // ---------- 좋아요 · 즐겨찾기: 화면을 다시 불러오지 않고 켜고 끄기 ----------
   $$('form[data-ajax-toggle]').forEach(function (form) {
@@ -684,5 +687,97 @@ document.addEventListener('error', function (e) {
     list.addEventListener('scroll', update, {passive: true});
     window.addEventListener('resize', update);
     update();
+  });
+})();
+
+
+// ---------- 행동 기록 (복사·공유처럼 서버가 모르는 행동만) ----------
+function rmEvent(name) {
+  var meta = document.querySelector('meta[name="csrf-token"]');
+  if (!window.fetch || !meta) return;
+  fetch('/events/' + name, {method: 'POST', credentials: 'same-origin', headers: {'X-CSRFToken': meta.content}}).catch(function () {});
+}
+
+// ---------- 공유 창: 휴대폰 공유(카톡·문자 등) · 링크 복사 · 텍스트 복사 · 이미지 저장 ----------
+function rmShare(opt) {
+  var dlg = document.getElementById('share-dialog');
+  if (!dlg) return;
+  var q = function (s) { return dlg.querySelector(s); };
+  q('#share-title').textContent = opt.title || '공유하기';
+  q('[data-share-desc]').textContent = opt.desc || '';
+  var img = q('[data-share-img]'), pre = q('[data-share-text]');
+  img.hidden = !opt.image; if (opt.image) img.src = opt.image;
+  pre.hidden = !opt.text || !!opt.image; pre.textContent = opt.text || '';
+  var nativeBtn = q('[data-share-native]'), linkBtn = q('[data-share-copy-link]'), textBtn = q('[data-share-copy-text]'), dl = q('[data-share-download]');
+  nativeBtn.hidden = !navigator.share;
+  linkBtn.hidden = !opt.url;
+  textBtn.hidden = !opt.text;
+  dl.hidden = !opt.image; if (opt.image) { dl.href = opt.image; dl.setAttribute('download', opt.imageName || 'bumu.png'); }
+  nativeBtn.onclick = function () {
+    var data = {title: opt.title};
+    if (opt.text) data.text = opt.text;
+    if (opt.url) data.url = opt.url;
+    navigator.share(data).then(function () { rmEvent(opt.textEvent && !opt.url ? opt.textEvent : 'share_link'); dlg.close(); }).catch(function () {});
+  };
+  linkBtn.onclick = function () { window.rmCopy(opt.url); rmEvent('share_link'); };
+  textBtn.onclick = function () { window.rmCopy(opt.text); rmEvent(opt.textEvent || 'share_link'); };
+  dl.onclick = function () { rmEvent('share_image'); };
+  rmEvent('share_open');
+  if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
+}
+window.rmShare = rmShare;
+document.addEventListener('click', function (e) {
+  var b = e.target.closest('[data-share-url]');
+  if (!b) return;
+  e.preventDefault();
+  rmShare({title: b.dataset.shareTitle, desc: b.dataset.shareDesc, url: b.dataset.shareUrl,
+           text: b.dataset.shareText, image: b.dataset.shareImage, imageName: b.dataset.shareImageName});
+});
+
+// ---------- 장보기 목록: 체크(샀어요 → 보유 재료) · 빼기 · 복사 · 공유 ----------
+(function () {
+  var lists = document.querySelectorAll('[data-shop-list]');
+  if (!lists.length && !document.querySelector('[data-shop-copy]')) return;
+  function post(form) {
+    return fetch(form.action, {method: 'POST', body: new FormData(form), headers: {'Accept': 'application/json'}, credentials: 'same-origin'})
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); });
+  }
+  document.addEventListener('submit', function (e) {
+    var form = e.target;
+    if (!window.fetch || !(form.matches('[data-shop-toggle]') || form.matches('[data-shop-delete]'))) return;
+    e.preventDefault();
+    var li = form.closest('[data-shop-item]');
+    post(form).then(function (data) {
+      if (form.matches('[data-shop-delete]')) { li.remove(); return; }
+      li.classList.toggle('is-done', data.checked);
+      form.querySelector('button').setAttribute('aria-checked', String(data.checked));
+      var left = document.querySelector('[data-shop-left]');
+      if (left) left.textContent = data.left;
+      window.rmToast(data.message);
+    }).catch(function () { form.submit(); });
+  });
+  function listText(onlyTodo) {
+    var lines = [];
+    document.querySelectorAll('[data-shop-item]').forEach(function (li) {
+      var done = li.classList.contains('is-done');
+      if (onlyTodo && done) return;
+      var d = li.dataset;
+      lines.push((done ? '☑ ' : '□ ') + d.name + (d.amount ? ' ' + d.amount : '') + (d.sources ? '  (' + d.sources + ')' : ''));
+    });
+    return lines.length ? '🛒 장보기 목록\n' + lines.join('\n') + '\n\n버무 · bumu.kr' : '';
+  }
+  document.querySelectorAll('[data-shop-copy]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var text = listText(b.dataset.shopCopy === 'todo');
+      if (!text) { window.rmToast('복사할 재료가 없어요.'); return; }
+      window.rmCopy(text);
+      rmEvent('shop_copy');
+    });
+  });
+  var shareBtn = document.querySelector('[data-shop-share]');
+  if (shareBtn) shareBtn.addEventListener('click', function () {
+    var text = listText(true);
+    if (!text) { window.rmToast('보낼 재료가 없어요.'); return; }
+    rmShare({title: '장보기 목록', desc: '체크 안 된 재료만 보내요.', text: text, textEvent: 'shop_copy'});
   });
 })();

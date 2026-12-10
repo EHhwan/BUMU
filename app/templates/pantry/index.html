@@ -24,6 +24,10 @@
           {% for p in saved %}
           <li class="rm-chip rm-saved-chip">
             <span>{{ p.name }}</span>
+            <form method="post" action="{{ url_for('shopping.used_up', item_id=p.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ request.full_path }}">
+              <button aria-label="{{ p.name }} 다 떨어졌어요, 장보기에 담기" title="다 떨어졌어요 → 장보기에 담기">🛒</button>
+            </form>
             <form method="post" action="{{ url_for('pantry.delete_item', item_id=p.id) }}">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{{ keep_inputs() }}
               <button aria-label="{{ p.name }} 저장 목록에서 지우기" title="다 떨어졌으면 지워 주세요">×</button>
@@ -32,7 +36,7 @@
           {% endfor %}
         </ul>
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-2">
-          <p class="rm-small rm-muted">다 떨어진 재료는 ×로 지워 주세요. 지우지 않으면 계속 ‘가진 재료’로 계산돼요.</p>
+          <p class="rm-small rm-muted">다 떨어진 재료는 🛒를 누르면 장보기에 담기고, ×는 그냥 지워요. <a href="{{ url_for('shopping.index') }}">장보기 목록 →</a></p>
           <form method="post" action="{{ url_for('pantry.clear_items') }}" data-confirm="저장된 재료 {{ saved|length }}개를 모두 지울까요? 되돌릴 수 없어요.">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{{ keep_inputs() }}
             <button class="rm-btn rm-btn-danger rm-btn-sm">모두 지우기</button>

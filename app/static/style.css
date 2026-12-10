@@ -957,3 +957,33 @@ body.rm-drawer-open { overflow: hidden; }
   .rm-home-more h2 { font-size: 22px; margin: 0; }
   .rm-home-more .rm-searchbar { max-width: none; }
 }
+
+/* ---------- 장보기 목록 ---------- */
+.rm-shop-grid { align-items: start; }
+.rm-shop-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; }
+.rm-shop-item { display: flex; align-items: center; gap: 12px; padding: 10px 2px; border-top: 1px solid var(--rm-divider); }
+.rm-shop-item:first-child { border-top: 0; }
+.rm-shop-item form { margin: 0; }
+.rm-shop-check { width: 28px; height: 28px; border-radius: 8px; border: 2px solid var(--rm-line); background: var(--rm-surface); display: grid; place-items: center; flex: none; padding: 0; }
+.rm-shop-check:hover { border-color: var(--rm-ink); }
+.rm-shop-check[aria-checked="true"] { background: #2f9e6e; border-color: #2f9e6e; }
+.rm-shop-check[aria-checked="true"]::after { content: ""; width: 8px; height: 14px; border: solid #fff; border-width: 0 3px 3px 0; transform: rotate(45deg) translate(-1px, -1px); }
+.rm-shop-text { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.rm-shop-name { font-size: 17px; color: var(--rm-ink); font-weight: 600; }
+.rm-shop-amount { font-size: 15px; color: var(--rm-body); }
+.rm-shop-text small { flex-basis: 100%; font-size: 13px; color: var(--rm-caption); }
+.rm-shop-item.is-done .rm-shop-name, .rm-shop-item.is-done .rm-shop-amount { text-decoration: line-through; color: var(--rm-caption); font-weight: 400; }
+.rm-shop-del { width: 36px; height: 36px; border: 0; background: none; color: var(--rm-caption); font-size: 22px; border-radius: 8px; }
+.rm-shop-del:hover { background: var(--rm-soft); color: var(--rm-ink); }
+.rm-shop-add { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+.rm-shop-add .form-control { flex: 1 1 160px; }
+.rm-shop-add .rm-shop-amount-input { flex: 0 1 120px; }
+.rm-shop-actions { display: grid; gap: 8px; margin-top: 12px; }
+.rm-saved-chip form + form { margin-left: -4px; }
+
+/* ---------- 공유 창 ---------- */
+.rm-share { max-width: 460px; }
+.rm-share-img { display: block; width: 100%; border-radius: var(--rm-r-md); border: 1px solid var(--rm-line); margin: 8px 0 12px; }
+.rm-share-text { white-space: pre-wrap; font-family: inherit; font-size: 14px; background: var(--rm-soft); border-radius: var(--rm-r-md); padding: 12px; max-height: 220px; overflow: auto; margin: 8px 0 12px; }
+.rm-share-actions { display: grid; gap: 8px; }
+.rm-share-actions [hidden] { display: none; }

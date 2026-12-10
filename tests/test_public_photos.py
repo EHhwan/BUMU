@@ -73,7 +73,8 @@ def test_category_default_image_when_no_photo(client, make_user, make_recipe):
     assert '<img class="rm-card-photo is-default" src="/static/defaults/etc.jpg"' in html
     page = client.get(f"/recipes/{rid}").get_data(as_text=True)
     assert 'class="rm-detail-img is-default" src="/static/defaults/noodle.jpg"' in page
-    assert '<meta property="og:image" content="http://localhost/static/defaults/noodle.jpg">' in page
+    assert f'<meta property="og:image" content="http://localhost/recipes/{rid}/card.png">' in page  # 공유는 이름이 들어간 카드
+    assert '"image": ["http://localhost/static/defaults/noodle.jpg"]' in page                    # 검색용 구조화 데이터는 기본 그림
     for slug in ("rice", "noodle", "soup", "side", "grill", "salad", "dessert", "etc"):
         assert client.get(f"/static/defaults/{slug}.jpg").status_code == 200
 

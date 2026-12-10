@@ -3,7 +3,7 @@
 {% block title %}{{ seo.title }}{% endblock %}
 {% block description %}{{ seo.description }}{% endblock %}
 {% block og_type %}article{% endblock %}
-{% block og_image %}{{ seo.image }}{% endblock %}
+{% block og_image %}{{ seo.og_image }}{% endblock %}
 {% block head %}{% if seo.jsonld %}<script type="application/ld+json">{{ seo.jsonld|tojson }}</script>{% endif %}{% endblock %}
 
 {% block content %}
@@ -179,6 +179,13 @@
       </form>
       {% else %}
       <a class="rm-btn rm-btn-secondary" href="{{ url_for('auth.login', next=request.full_path) }}">🛒 장보기에 담기</a>
+      {% endif %}
+      {% if r.is_public %}
+      {% set mix_titles = r.sources|map(attribute='source_title')|list if r.origin == 'ai_mix' else [] %}
+      <button type="button" class="rm-btn rm-btn-secondary" data-share-url="{{ abs_url('recipes.detail', recipe_id=r.id) }}" data-share-title="{{ r.title }}"
+              data-share-desc="링크를 보내거나, 이미지를 저장해 인스타·스토리에 올려 보세요."
+              data-share-text="{{ (mix_titles[0] ~ ' + ' ~ mix_titles[1] ~ ' = ' ~ r.title) if mix_titles|length >= 2 else r.title ~ ' 레시피' }} · 버무"
+              data-share-image="{{ url_for('cards.card', recipe_id=r.id) }}" data-share-image-name="bumu-{{ r.id }}.png">↗ 공유하기</button>
       {% endif %}
       <button type="button" class="rm-btn rm-btn-secondary" data-cook>조리 시작</button>
       <button type="button" class="rm-btn rm-btn-quiet" data-copy-recipe>텍스트로 복사</button>

@@ -99,7 +99,10 @@ def recipe_seo(r, review, reviews):
                                 for v in reviews[:5] if v.comment]
             if not jsonld["review"]:
                 del jsonld["review"]
-    return {"title": title, "description": description, "image": image, "jsonld": jsonld}
+    # 링크 미리보기(og:image): 실제 완성 사진(식약처·만들어 본 사람)이 있으면 그 사진, 없으면 이름·궁합이 들어간 공유 카드
+    card = abs_url("cards.card", recipe_id=r.id)
+    og = image if img["kind"] in ("public", "review") else card
+    return {"title": title, "description": description, "image": image, "og_image": og, "card": card, "jsonld": jsonld}
 
 
 @bp.route("/robots.txt")

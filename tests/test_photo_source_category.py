@@ -103,7 +103,7 @@ def test_mix_without_photo_shows_two_source_photos_then_user_photo_wins(app, cli
     assert "원본 레시피 사진</span>" in card
     detail = client.get(f"/recipes/{mix}").get_data(as_text=True)
     assert "원본 두 레시피의 사진을 보여 줘요" in detail and 'href="#reviews">후기로 사진을 올려 주세요' in detail
-    assert '<meta property="og:image" content="http://localhost/static/defaults/rice.jpg">' in detail  # 반반 사진은 공유용 X
+    assert f'<meta property="og:image" content="http://localhost/recipes/{mix}/card.png">' in detail  # AI 믹스는 공유 카드
     # 사용자가 완성 사진을 올리면 그 사진으로 바뀐다
     login(client, "cook02")
     buf = io.BytesIO()

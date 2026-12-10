@@ -99,10 +99,10 @@
 <p class="text-secondary">아직 기록이 없어요. 믹스를 만들면 여기에 쌓여요.</p>
 {% endif %}
 
-<h2 class="h5 mt-4">최근 30일 <span class="rm-small rm-muted">날짜를 누르면 그날만 볼 수 있어요</span></h2>
+<h2 class="h5 mt-4">최근 30일 <span class="rm-small rm-muted">줄을 누르면 그날만 볼 수 있어요</span></h2>
 {% if rows %}
 <div class="rm-stat-scroll">
-  <table class="rm-stat-table">
+  <table class="rm-stat-table rm-day-rows">
     <thead><tr><th>날짜</th><th>방문자</th><th>처음</th><th>페이지 열람</th><th>아이콘으로 열기</th><th>홈 화면 추가</th></tr></thead>
     <tbody>
       {% for r in rows %}

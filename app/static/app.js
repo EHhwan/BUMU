@@ -814,3 +814,11 @@ document.addEventListener('click', function (e) {
     });
   });
 })();
+
+// 관리 통계 '최근 30일' 표: 줄 어디를 눌러도 그날 보기로 (키보드는 날짜 링크로)
+document.addEventListener('click', function (e) {
+  var tr = e.target.closest('.rm-day-rows tbody tr');
+  if (!tr || e.target.closest('a') || (window.getSelection && String(window.getSelection()))) return;
+  var a = tr.querySelector('a[href]');
+  if (a) window.location.href = a.href;
+});

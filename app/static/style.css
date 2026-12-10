@@ -1090,3 +1090,11 @@ body.rm-drawer-open { overflow: hidden; }
   .rm-chart-filters { justify-items: start; }
   .rm-chart-card { padding: 14px 12px 8px; }
 }
+
+/* 최근 30일 표: 마우스를 올린 줄에 음영, 줄 어디를 눌러도 그날로 (날짜 링크를 줄 전체로 넓힘) */
+.rm-stat-table tbody tr { transition: background-color .12s ease-out; }
+.rm-stat-table tbody tr:hover { background: var(--rm-soft); }
+.rm-day-rows tbody tr { cursor: pointer; }
+.rm-day-rows tbody tr:hover, .rm-day-rows tbody tr:focus-within { background: var(--rm-lavender-tint); }
+.rm-day-rows tbody tr:hover td:first-child a { color: var(--rm-lavender-text); text-decoration: underline; }
+.rm-day-rows td:first-child a { color: var(--rm-ink); font-weight: 600; text-decoration: none; }

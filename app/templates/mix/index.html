@@ -83,9 +83,10 @@
           {% if pair %}
           <div class="rm-match-head">
             <span class="rm-match-dot {{ pair.level }}" aria-hidden="true"></span>
-            <span class="rm-match-title">예상 궁합 <b data-pair-score>{{ pair.score }}%</b> · <span data-pair-label>{{ pair.label }}</span></span>
+            {% if pair.same %}<span class="rm-match-title"><b data-pair-score>{{ pair.label }}</b></span>
+            {% else %}<span class="rm-match-title">예상 궁합 <b data-pair-score>{{ pair.score }}%</b> · <span data-pair-label>{{ pair.label }}</span></span>{% endif %}
           </div>
-          <div class="rm-match-meter {{ pair.level }}" aria-hidden="true"><span style="width: {{ pair.score }}%"></span></div>
+          {% if not pair.same %}<div class="rm-match-meter {{ pair.level }}" aria-hidden="true"><span style="width: {{ pair.score }}%"></span></div>{% endif %}
           <ul class="rm-match-reasons" data-pair-reasons>{% for why in pair.reasons %}<li>{{ why }}</li>{% endfor %}</ul>
           {% endif %}
           <p class="rm-match-note">요리 종류·겹치는 재료·맛 방향으로 어림한 예상이에요. 실제 맛은 만들어 본 사람들의 후기로 확인하세요.</p>
@@ -152,7 +153,7 @@
   <div class="rm-mix-bar">
     <div class="rm-mix-bar-text">
       <span data-bar-names>{{ own.title if own else '레시피 A' }} + {{ other.title if other else '레시피 B' }}</span>
-      <span class="rm-score-badge {{ pair.level if pair }}" data-bar-score>{{ pair.score ~ '%' if pair else '' }}</span>
+      <span class="rm-score-badge {{ pair.level if pair }}" data-bar-score>{{ ('같은 요리' if pair.same else pair.score ~ '%') if pair else '' }}</span>
     </div>
     <button class="rm-btn" {{ 'disabled' if not (own and other) or (guest and remaining == 0) }}>
       <span class="rm-idle">만들기</span><span class="rm-loading">만드는 중…</span>

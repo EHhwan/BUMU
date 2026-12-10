@@ -260,24 +260,30 @@
   function renderPair(pair) {
     if (!pairBox) return;
     var barScore = $('[data-bar-score]');
-    if (barScore) { barScore.textContent = pair ? pair.score + '%' : ''; barScore.className = 'rm-score-badge ' + (pair ? pair.level : ''); }
+    if (barScore) { barScore.textContent = pair ? (pair.same ? '같은 요리' : pair.score + '%') : ''; barScore.className = 'rm-score-badge ' + (pair ? pair.level : ''); }
     var note = $('.rm-match-note', pairBox);
     $$('.rm-match-head, .rm-match-meter, .rm-match-reasons', pairBox).forEach(function (x) { x.remove(); });
     if (!pair) return;
     var head = el('div', 'rm-match-head');
     head.appendChild(el('span', 'rm-match-dot ' + pair.level));
-    var title = el('span', 'rm-match-title', '예상 궁합 ');
-    title.appendChild(el('b', '', pair.score + '%'));
-    title.appendChild(document.createTextNode(' · ' + pair.label));
+    var title = el('span', 'rm-match-title', pair.same ? '' : '예상 궁합 ');
+    if (pair.same) {
+      title.appendChild(el('b', '', pair.label));  // 같은 요리의 두 버전: % 대신 안내
+    } else {
+      title.appendChild(el('b', '', pair.score + '%'));
+      title.appendChild(document.createTextNode(' · ' + pair.label));
+    }
     head.appendChild(title);
-    var meter = el('div', 'rm-match-meter ' + pair.level);
-    var bar = el('span');
-    bar.style.width = pair.score + '%';
-    meter.appendChild(bar);
     var ul = el('ul', 'rm-match-reasons');
     pair.reasons.forEach(function (why) { ul.appendChild(el('li', '', why)); });
     pairBox.insertBefore(head, note);
-    pairBox.insertBefore(meter, note);
+    if (!pair.same) {
+      var meter = el('div', 'rm-match-meter ' + pair.level);
+      var bar = el('span');
+      bar.style.width = pair.score + '%';
+      meter.appendChild(bar);
+      pairBox.insertBefore(meter, note);
+    }
     pairBox.insertBefore(ul, note);
   }
   function renderPartners(list) {
@@ -862,3 +868,77 @@ document.addEventListener('click', function (e) {
   var a = tr.querySelector('a[href]');
   if (a) window.location.href = a.href;
 });
+
+// AI 결과 화면: 요리 이름을 그 자리에서 바꾸기 (바꾼 이름은 '내 레시피로 저장'·'수정 후 저장'에 함께 간다)
+(function () {
+  var row = document.querySelector('[data-title-edit]');
+  var field = document.querySelector('[data-title-field]');
+  if (!row || !field) return;
+  var text = row.querySelector('[data-title-text]');
+  var open = row.querySelector('[data-title-open]');
+  var input = field.querySelector('[data-title-input]');
+  var link = document.querySelector('[data-title-link]');
+  var before = input.value;
+  function show(editing) {
+    field.hidden = !editing;
+    row.hidden = editing;  // 고치는 동안에는 입력칸만 (이름이 두 줄로 겹쳐 보이지 않게)
+    if (editing) { before = input.value; input.focus(); input.select(); }
+  }
+  function done() {
+    var v = input.value.replace(/\s+/g, ' ').trim();
+    if (!v) v = input.dataset.original;
+    input.value = v;
+    text.textContent = v;
+    document.title = document.title.replace(before, v);
+    if (link) {
+      var u = new URL(link.href, window.location.href);
+      if (v === input.dataset.original) u.searchParams.delete('title'); else u.searchParams.set('title', v);
+      link.href = u.pathname + u.search;
+    }
+    show(false);
+    open.focus();
+    if (v !== before && window.rmToast) window.rmToast('이름을 바꿨어요. 저장할 때 이 이름으로 저장돼요.');
+  }
+  open.addEventListener('click', function () { show(true); });
+  field.querySelector('[data-title-done]').addEventListener('click', done);
+  input.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); done(); }
+    if (e.key === 'Escape') { input.value = before; show(false); open.focus(); }
+  });
+})();
+
+// 레시피 등록·수정: 같은 이름의 레시피가 있으면 안내만 한다 (막지 않음)
+(function () {
+  var input = document.querySelector('[data-title-check]');
+  var hint = document.getElementById('title-hint');
+  if (!input || !hint || !window.fetch) return;
+  var timer = null, last = '';
+  function say(nodes) {
+    hint.textContent = '';
+    nodes.forEach(function (n) { hint.appendChild(typeof n === 'string' ? document.createTextNode(n) : n); });
+    hint.hidden = !nodes.length;
+  }
+  function check() {
+    var title = input.value.replace(/\s+/g, ' ').trim();
+    if (title === last) return;
+    last = title;
+    if (title.replace(/\s/g, '').length < 2) { say([]); return; }
+    var url = input.dataset.titleCheck + '?title=' + encodeURIComponent(title) + (input.dataset.recipeId ? '&id=' + input.dataset.recipeId : '');
+    fetch(url, {headers: {'Accept': 'application/json'}, credentials: 'same-origin'})
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (data) {
+        if (title !== last) return;  // 그사이 이름을 또 바꿨으면 버린다
+        var out = [];
+        if (data.mine && data.mine.length) {
+          var a = document.createElement('a');
+          a.href = data.mine[0].url; a.textContent = data.mine[0].title; a.target = '_blank'; a.rel = 'noopener';
+          out.push('이미 같은 이름으로 올린 레시피가 있어요: ', a, '. 다른 버전이라면 이름에 특징을 넣어 구분해 주세요.');
+        } else if (data.same) {
+          out.push('‘' + title + '’ 레시피가 이미 ' + data.same + '개 있어요. 특징(주재료·맛)을 이름에 넣으면 더 잘 보여요. 예: 된장찌개 → 차돌 된장찌개');
+        }
+        say(out);
+      }).catch(function () { say([]); });
+  }
+  input.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(check, 400); });
+  if (input.value) check();
+})();

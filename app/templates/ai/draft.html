@@ -21,9 +21,24 @@
     <div class="rm-result-head">
       <div class="rm-result-badges">
         <span class="rm-badge rm-badge-ai">{{ 'AI 조합' if is_mix else 'AI 재료 맞춤' }} · {{ '로그인 없이 만든 체험 결과' if guest else ('저장한 결과' if d.saved_recipe_id else '저장 전 미리보기') }}</span>
-        {% if pair %}<span class="rm-score-badge {{ pair.level }}" title="{{ pair.label }}">예상 궁합 {{ pair.score }}%</span>{% endif %}
+        {% if pair %}<span class="rm-score-badge {{ pair.level }}" title="{{ pair.label }}">{{ pair.label if pair.same else '예상 궁합 ' ~ pair.score ~ '%' }}</span>{% endif %}
       </div>
-      <h1>{{ data.title }}</h1>
+      {% set can_rename = not guest and not d.saved_recipe_id %}
+      <div class="rm-title-row" data-title-edit>
+        <h1 data-title-text>{{ data.title }}</h1>
+        {% if can_rename %}
+        <button type="button" class="rm-title-edit-btn" data-title-open aria-label="요리 이름 바꾸기" title="이름 바꾸기">✎</button>
+        {% endif %}
+      </div>
+      {% if can_rename %}
+      <div class="rm-title-field" data-title-field hidden>
+        <label class="rm-sr-only" for="draft-title">요리 이름</label>
+        <input id="draft-title" name="title" form="rm-draft-save" class="form-control" value="{{ data.title }}"
+               maxlength="{{ title_max }}" autocomplete="off" data-title-input data-original="{{ data.title }}">
+        <button type="button" class="rm-btn rm-btn-sm" data-title-done>확인</button>
+        <p class="rm-small rm-muted mb-0">저장할 때 이 이름으로 저장돼요. 재료나 순서도 고치려면 ‘수정 후 저장’을 누르세요.</p>
+      </div>
+      {% endif %}
       {% if is_mix and sources|length >= 2 %}<p class="rm-result-from">{{ sources[0].title }} <b aria-hidden="true">＋</b><span class="rm-sr-only">와</span> {{ sources[1].title }}</p>{% endif %}
       <div class="rm-meta-line">
         <span class="rm-meta-item"><span><b>{{ data.servings }}</b>인분</span></span>
@@ -135,8 +150,8 @@
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <button class="rm-btn rm-btn-secondary">🛒 장보기</button>
     </form>
-    <a class="rm-btn rm-btn-secondary" href="{{ url_for('recipes.new', draft=d.id) }}">수정 후 저장</a>
-    <form method="post" action="{{ url_for('mix.draft_save', draft_id=d.id) }}" class="rm-action-main">
+    <a class="rm-btn rm-btn-secondary" href="{{ url_for('recipes.new', draft=d.id) }}" data-title-link>수정 후 저장</a>
+    <form method="post" action="{{ url_for('mix.draft_save', draft_id=d.id) }}" class="rm-action-main" id="rm-draft-save">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <button class="rm-btn rm-btn-wide">내 레시피로 저장</button>
     </form>

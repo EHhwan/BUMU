@@ -10,6 +10,7 @@ from . import ai, events, guest, mix_cache
 from .extensions import db
 from .models import AIDraft, Recipe
 from .pairing import pair_score, partners
+from .recipe_util import TITLE_MAX
 from .services import (ai_error_message, ai_rate_limited, default_image, new_draft, recipe_image, save_draft_as_recipe,
                        source_info)
 
@@ -207,7 +208,7 @@ def _result_ctx(d, log):
         else:
             images.append({"src": default_image(s.get("category")), "fallback": None})
     pair = pair_score(recs[0][1], recs[1][1]) if len(recs) == 2 and recs[0][1] and recs[1][1] else None
-    return {"images": images[:2], "pair": pair, "log": log, "goal_examples": GOAL_EXAMPLES}
+    return {"images": images[:2], "pair": pair, "log": log, "goal_examples": GOAL_EXAMPLES, "title_max": TITLE_MAX}
 
 
 @bp.route("/ai/drafts/<int:draft_id>")
@@ -237,7 +238,11 @@ def draft_save(draft_id):
     if d.saved_recipe_id and db.session.get(Recipe, d.saved_recipe_id):
         flash("이 AI 결과는 이미 저장했어요.", "info")
         return redirect(url_for("recipes.detail", recipe_id=d.saved_recipe_id))
-    recipe = save_draft_as_recipe(d)
+    title = " ".join(request.form.get("title", "").split())  # 결과 화면에서 바꾼 이름 (안 바꿨으면 AI 이름 그대로 온다)
+    if len(title) > TITLE_MAX:
+        flash(f"요리 이름은 {TITLE_MAX}자까지 쓸 수 있어요.", "danger")
+        return redirect(url_for("mix.draft", draft_id=d.id))
+    recipe = save_draft_as_recipe(d, title=title or None)
     flash("나만 보기로 저장했어요. 확인한 뒤 커뮤니티에 공개할 수 있어요.", "success")
     return redirect(url_for("recipes.detail", recipe_id=recipe.id))
 

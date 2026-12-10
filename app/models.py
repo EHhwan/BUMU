@@ -438,6 +438,7 @@ class MixLog(db.Model):
     draft_id = db.Column(db.Integer, index=True)         # AIDraft.id (회원)
     guest_draft_id = db.Column(db.Integer, index=True)   # GuestDraft.id (로그인 없이 체험)
     saved_recipe_id = db.Column(db.Integer, db.ForeignKey("recipes.id", ondelete="SET NULL"))
+    saved_title = db.Column(db.String(100), nullable=False, default="")  # 저장할 때의 이름 (AI 이름을 사용자가 바꿨는지 보는 데이터)
     shopped = db.Column(db.Boolean, nullable=False, default=False)  # 장보기에 담음
     vote = db.Column(db.SmallInteger)                    # 👍 1 / 👎 -1
     voted_at = db.Column(db.DateTime)

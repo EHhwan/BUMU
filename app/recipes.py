@@ -10,7 +10,7 @@ from .extensions import db
 from .models import CATEGORIES, AIDraft, Bookmark, Like, Recipe, Review, ReviewPhoto
 from . import ai, events, storage
 from .photos import PhotoError, prepare_photo
-from .recipe_util import parse_recipe_form
+from .recipe_util import TITLE_MAX, parse_recipe_form
 from .seo import recipe_seo
 from .stats import is_admin
 from .services import ai_category, ai_error_message, ai_rate_limited, apply_recipe_data, card_context, own_recipe_or_403, save_draft_as_recipe, toggle, visible_recipe_or_404
@@ -69,10 +69,30 @@ def new():
         ai = draft.data
         values = _form_from_recipe({**ai, "description": ai.get("summary", ""), "is_public": False,
                                     "category": ai_category(draft)})
+        renamed = " ".join(request.args.get("title", "").split())  # 결과 화면에서 이름을 바꾼 뒤 '수정 후 저장'을 누른 경우
+        if renamed and len(renamed) <= TITLE_MAX:
+            values["title"] = renamed
     else:
         values = {"servings": 2, "cook_time_min": 20, "category": CATEGORIES[0], "is_public": True,
                   "ingredients": [], "steps": []}
     return render_template("recipes/form.html", values=values, draft=draft, mode="new", categories=CATEGORIES)
+
+
+@bp.get("/title-check")
+@login_required
+def title_check():
+    """등록·수정 화면에서 요리 이름을 쓸 때 같은 이름의 레시피가 있는지 알려 준다 (막지 않고 안내만).
+    same: 다른 사람이 올린 같은 이름의 공개 레시피 수, mine: 내가 이미 같은 이름으로 올린 레시피 (띄어쓰기는 무시)."""
+    flat = "".join(request.args.get("title", "").split())[:TITLE_MAX]
+    if len(flat) < 2:
+        return jsonify(same=0, mine=[])
+    skip = request.args.get("id", type=int) or 0
+    same_name = db.func.replace(Recipe.title, " ", "") == flat
+    same = db.session.scalar(db.select(db.func.count(Recipe.id)).where(
+        same_name, Recipe.is_public.is_(True), Recipe.author_id != current_user.id, Recipe.id != skip))
+    mine = db.session.execute(db.select(Recipe.id, Recipe.title).where(
+        same_name, Recipe.author_id == current_user.id, Recipe.id != skip).order_by(Recipe.id.desc()).limit(3)).all()
+    return jsonify(same=same or 0, mine=[{"title": t, "url": url_for("recipes.detail", recipe_id=i)} for i, t in mine])
 
 
 @bp.post("/new/import")

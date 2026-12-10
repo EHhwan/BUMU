@@ -11,6 +11,7 @@ WHOLE_UNITS = {"개", "알", "마리", "모", "캔", "봉", "봉지"}
 HALF_UNITS = {"공기", "대", "장", "쪽", "송이", "줄기", "컵", "큰술", "작은술", "줌"}
 
 MAX_INGREDIENTS = 40
+TITLE_MAX = 60  # 요리 이름 최대 글자 수
 MAX_STEPS = 30
 MAX_SERVINGS = 20
 
@@ -97,8 +98,8 @@ def parse_recipe_form(form):
     title = form.get("title", "").strip()
     description = form.get("description", "").strip()
     category = form.get("category", "")
-    if not 1 <= len(title) <= 60:
-        errors.append("요리 이름을 1~60자로 입력해 주세요.")
+    if not 1 <= len(title) <= TITLE_MAX:
+        errors.append(f"요리 이름을 1~{TITLE_MAX}자로 입력해 주세요.")
     if len(description) > 1000:
         errors.append("설명은 1000자 이내로 입력해 주세요.")
     if category not in CATEGORIES:

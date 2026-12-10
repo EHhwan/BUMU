@@ -58,7 +58,7 @@ def log_mix(a, b, goal, servings, result, cached, user_id=None, draft_id=None, g
     score = pair_score(a, b)
     row = MixLog(user_id=user_id, is_guest=user_id is None, recipe_a_id=a.id, recipe_b_id=b.id,
                  title_a=a.title[:100], title_b=b.title[:100], category_a=a.category or "", category_b=b.category or "",
-                 goal=(goal or "")[:300], servings=servings, predicted=score["score"] if score else None, cached=cached,
+                 goal=(goal or "")[:300], servings=servings, predicted=score["score"] if score and not score.get("same") else None, cached=cached,
                  result_title=str(result.get("title", ""))[:100], draft_id=draft_id, guest_draft_id=guest_draft_id)
     db.session.add(row)
     db.session.commit()
@@ -123,9 +123,17 @@ def mix_summary(days=30):
                              .group_by(m.title_a, m.title_b).order_by(func.count().desc(), m.title_a).limit(8)).all()
     pct = lambda n: round((n or 0) * 100 / total) if total else 0  # noqa: E731
     up_avg, down_avg = avg(1), avg(-1)
+    # AI 가 지은 이름을 저장할 때 바꿨는지 (이름 짓기 지시문을 고칠 근거)
+    renamed_where = (m.saved_title != "", m.saved_title != m.result_title)
+    titled = db.session.scalar(db.select(func.count()).select_from(m).where(m.saved_title != "")) or 0  # 이 기록을 시작한 뒤 저장한 수
+    renamed = db.session.scalar(db.select(func.count()).select_from(m).where(*renamed_where)) or 0
+    renames = db.session.execute(db.select(m.result_title, m.saved_title).where(*renamed_where)
+                                 .order_by(m.created_at.desc()).limit(8)).all()
     return {"days": days, "total": total, "cached": row[1] or 0, "saved": row[2] or 0, "shopped": row[3] or 0,
             "up": row[4] or 0, "down": row[5] or 0, "guest": row[6] or 0,
-            "saved_pct": pct(row[2]), "shopped_pct": pct(row[3]), "voted_pct": pct((row[4] or 0) + (row[5] or 0)),
+            "saved_pct": pct(row[2]), "shopped_pct": pct(row[3]),
+            "renamed": renamed, "renamed_pct": round(renamed * 100 / titled) if titled else 0,
+            "renames": [{"ai": a, "user": u} for a, u in renames], "voted_pct": pct((row[4] or 0) + (row[5] or 0)),
             "up_avg": round(up_avg) if up_avg is not None else None, "down_avg": round(down_avg) if down_avg is not None else None,
             "top": [{"a": a, "b": b, "n": n, "avg": round(p) if p is not None else None, "up": u or 0, "down": d or 0}
                     for a, b, n, p, u, d in top]}

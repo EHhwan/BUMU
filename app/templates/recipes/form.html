@@ -77,7 +77,10 @@
   <div class="rm-panel">
     <h2>기본 정보</h2>
     <div class="rm-field"><label class="form-label" for="title">요리 이름</label>
-      <input id="title" name="title" class="form-control" required maxlength="60" value="{{ values.title or '' }}" placeholder="예: 김치볶음밥"></div>
+      <input id="title" name="title" class="form-control" required maxlength="60" value="{{ values.title or '' }}" placeholder="예: 김치볶음밥"
+             autocomplete="off" aria-describedby="title-hint" data-title-check="{{ url_for('recipes.title_check') }}"
+             data-recipe-id="{{ recipe.id if recipe is defined and recipe else '' }}">
+      <p id="title-hint" class="rm-title-hint" aria-live="polite" hidden></p></div>
     <div class="rm-field"><label class="form-label" for="category">요리 종류</label>
       <select id="category" name="category" class="form-select">
         {% for c in categories %}<option {{ 'selected' if values.category == c }}>{{ c }}</option>{% endfor %}

@@ -6,6 +6,8 @@
 from .recipe_util import BASIC_SEASONINGS, normalize_name
 
 BASE = 55
+SAME_LABEL = "같은 요리의 두 버전"
+SAME_REASONS = ["이름이 같은(비슷한) 요리라 궁합 % 대신 안내해요", "두 레시피의 좋은 점을 모은 버전을 만들어요"]
 GOOD, TRY = 70, 45   # 70 이상 잘 어울림(초록), 45~69 새로운 시도(노랑), 45 미만 모험적인 조합(빨강)
 
 # 요리 종류 조합 점수 (순서 무관)
@@ -56,7 +58,8 @@ def profile(r):
 
 
 def level_of(score):
-    """궁합 점수 → 색 이름 (good 초록 / try 노랑 / bold 빨강), 점수가 없으면 빈 문자열"""
+    """궁합 점수 → 색 이름 (good 초록 / try 노랑 / bold 빨강), 점수가 없으면 빈 문자열.
+    (같은 요리의 두 버전은 score_profiles 가 level 'same' 을 따로 돌려준다)"""
     return "" if score is None else _level(score)[0]
 
 
@@ -103,9 +106,12 @@ def score_profiles(a, b):
         points.append((3, ""))  # 둘 다 따뜻한(또는 차가운) 요리
 
     score = max(5, min(98, BASE + sum(p for p, _ in points)))
+    if same_dish(a["title"], b["title"]):
+        # 같은 요리의 두 버전은 '궁합'을 따질 조합이 아니다: % 대신 안내를 보여 준다 (점수는 참고로만 남김)
+        return {"score": score, "level": "same", "label": SAME_LABEL, "reasons": SAME_REASONS, "same": True}
     reasons = [why for p, why in sorted(points, key=lambda x: -abs(x[0])) if why][:3]
     level, label = _level(score)
-    return {"score": score, "level": level, "label": label, "reasons": reasons}
+    return {"score": score, "level": level, "label": label, "reasons": reasons, "same": False}
 
 
 def _has_final(word):
@@ -123,7 +129,7 @@ def partners(base, pool, limit=5):
     pb = profile(base)
     scored = []
     for r in pool:
-        if r.id == base.id or r.title == base.title:
+        if r.id == base.id or same_dish(r.title, base.title):  # 같은 요리의 다른 버전은 '짝꿍'이 아니다
             continue
         res = score_profiles(pb, profile(r))
         if res:
@@ -132,10 +138,14 @@ def partners(base, pool, limit=5):
     return scored[:limit], {r.id: res["score"] for r, res in scored}
 
 
-def _alike(t1, t2):
-    """이름이 거의 같은 레시피 (한쪽 이름이 다른 쪽에 들어 있음): '김치볶음밥' 과 '참치 김치볶음밥' 은 섞어도 새롭지 않다"""
-    a, b = t1.replace(" ", ""), t2.replace(" ", "")
-    return a in b or b in a
+def same_dish(t1, t2):
+    """이름이 거의 같은 레시피 = 같은 요리의 다른 버전 (한쪽 이름이 다른 쪽에 들어 있음).
+    '된장찌개' 와 '차돌 된장찌개', '김치볶음밥' 과 '참치 김치볶음밥'."""
+    a, b = "".join((t1 or "").split()), "".join((t2 or "").split())
+    return bool(a and b) and (a in b or b in a)
+
+
+_alike = same_dish
 
 
 def recommend(lefts, rights, limit=3, seed=0):

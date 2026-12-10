@@ -162,12 +162,13 @@ def ai_category(draft):
     return guess_category(draft.data.get("title", ""), first) if draft.kind == "ai_mix" else first
 
 
-def save_draft_as_recipe(draft, data=None):
+def save_draft_as_recipe(draft, data=None, title=None):
     """AI 결과를 내 레시피로 저장. 처음에는 '나만 보기'로 저장하고, 원본 출처를 함께 기록한다.
-    data 를 주면(사용자가 수정한 내용) 그 내용으로, 없으면 AI 결과 그대로 저장한다."""
+    data 를 주면(사용자가 수정한 내용) 그 내용으로, 없으면 AI 결과 그대로 저장한다.
+    title 을 주면(결과 화면에서 이름만 바꾼 경우) 그 이름으로 저장한다."""
     ai = draft.data
     if data is None:
-        data = {"title": ai["title"], "description": ai.get("summary", ""), "servings": ai["servings"],
+        data = {"title": title or ai["title"], "description": ai.get("summary", ""), "servings": ai["servings"],
                 "cook_time_min": ai["cook_time_min"], "ingredients": ai["ingredients"], "steps": ai["steps"],
                 "category": ai_category(draft), "is_public": False}
     recipe = Recipe(author_id=draft.user_id, origin=draft.kind, is_public=False)
@@ -187,6 +188,7 @@ def save_draft_as_recipe(draft, data=None):
     log = events.log_for_draft(draft.id) if draft.kind == "ai_mix" else None
     if log:
         log.saved_recipe_id = recipe.id
+        log.saved_title = recipe.title[:100]
     db.session.commit()
     events.track("mix_save" if draft.kind == "ai_mix" else "pantry_save")
     return recipe

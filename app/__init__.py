@@ -50,6 +50,11 @@ def _upgrade_schema():
             conn.execute(text("ALTER TABLE reviews ADD COLUMN photo_url VARCHAR(500)"))
         if "photo_key" not in review_cols:
             conn.execute(text("ALTER TABLE reviews ADD COLUMN photo_key VARCHAR(200)"))
+    # AI 믹스 결과를 저장할 때의 이름 (AI 가 지은 이름을 사용자가 바꿨는지)
+    mix_cols = {c["name"] for c in inspect(db.engine).get_columns("mix_logs")}
+    if "saved_title" not in mix_cols:
+        with db.engine.begin() as conn:
+            conn.execute(text("ALTER TABLE mix_logs ADD COLUMN saved_title VARCHAR(100) NOT NULL DEFAULT ''"))
 
 
 @event.listens_for(Engine, "connect")

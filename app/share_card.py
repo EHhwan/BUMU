@@ -21,7 +21,8 @@ bp = Blueprint("cards", __name__)
 
 W, H = 1200, 630
 BG, INK, MUTED, LAVENDER = (255, 250, 240), (31, 29, 25), (92, 87, 78), (71, 54, 127)
-LEVEL_COLORS = {"good": ((227, 244, 236), (31, 122, 82)), "try": ((251, 240, 211), (138, 101, 8)), "bold": ((253, 228, 225), (179, 38, 30))}
+LEVEL_COLORS = {"good": ((227, 244, 236), (31, 122, 82)), "try": ((251, 240, 211), (138, 101, 8)), "bold": ((253, 228, 225), (179, 38, 30)),
+                "same": ((239, 234, 253), (83, 64, 166))}
 CACHE_MAX = 64
 REMOTE_HOSTS = ("foodsafetykorea.go.kr",)  # 사진을 가져와도 되는 바깥 주소 (+ 설정한 Supabase)
 MAX_REMOTE = 4 * 1024 * 1024
@@ -152,7 +153,7 @@ def render(r, review=None):
         p = pair_score(srcs[0], srcs[1])
         if p:
             bg, fg = LEVEL_COLORS[p["level"]]
-            pills.append((f"예상 궁합 {p['score']}%", bg, fg))
+            pills.append((p["label"] if p.get("same") else f"예상 궁합 {p['score']}%", bg, fg))
     if review and review.get("count"):
         pills.append((f"별점 {review['avg']} · {review['count']}명이 만들어 봤어요", (245, 240, 224), INK))
     px = x

@@ -79,7 +79,7 @@
   <div class="rm-stat-card"><h2>믹스</h2><div class="rm-stat-big">{{ mix.total }}<small>번</small></div>
     <p class="rm-small rm-muted mb-0">체험 {{ mix.guest }} · 같은 조합 재사용 {{ mix.cached }}</p></div>
   <div class="rm-stat-card"><h2>저장</h2><div class="rm-stat-big">{{ mix.saved_pct }}<small>%</small></div>
-    <p class="rm-small rm-muted mb-0">{{ mix.saved }}번 · 장보기 {{ mix.shopped_pct }}%</p></div>
+    <p class="rm-small rm-muted mb-0">{{ mix.saved }}번 · 장보기 {{ mix.shopped_pct }}% · 저장할 때 이름 바꿈 {{ mix.renamed_pct }}%</p></div>
   <div class="rm-stat-card"><h2>평가</h2><div class="rm-stat-big">👍 {{ mix.up }} <small>/ 👎 {{ mix.down }}</small></div>
     <p class="rm-small rm-muted mb-0">평가한 비율 {{ mix.voted_pct }}%</p></div>
   <div class="rm-stat-card"><h2>예상 궁합 확인</h2>
@@ -95,6 +95,15 @@
     </tbody>
   </table>
 </div>
+{% if mix.renames %}
+<h3 class="h6 mt-3">사용자가 바꾼 이름 <span class="rm-small rm-muted">AI 이름 → 저장한 이름, 최근 {{ mix.renames|length }}개</span></h3>
+<div class="rm-stat-scroll">
+  <table class="rm-stat-table">
+    <thead><tr><th>AI가 지은 이름</th><th>저장한 이름</th></tr></thead>
+    <tbody>{% for n in mix.renames %}<tr><td>{{ n.ai }}</td><td>{{ n.user }}</td></tr>{% endfor %}</tbody>
+  </table>
+</div>
+{% endif %}
 {% else %}
 <p class="text-secondary">아직 기록이 없어요. 믹스를 만들면 여기에 쌓여요.</p>
 {% endif %}

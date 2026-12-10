@@ -12,7 +12,7 @@ def _strip(value):
 
 
 # 운영자로 오해할 수 있는 닉네임 (띄어쓰기·대소문자 무시). 관리자 계정의 닉네임은 DB 에서 직접 정한다.
-RESERVED_NICKNAMES = {"관리자", "운영자", "운영팀", "레시피믹스", "admin", "administrator", "식품의약품안전처"}
+RESERVED_NICKNAMES = {"관리자", "운영자", "운영팀", "버무", "bumu", "레시피믹스", "admin", "administrator", "식품의약품안전처"}
 
 
 def _strip_lower(value):

@@ -1,4 +1,4 @@
-/* 레시피 믹스 화면 동작. 자바스크립트가 없어도 기본 기능(등록·검색·저장)은 폼으로 동작하고,
+/* 버무 화면 동작. 자바스크립트가 없어도 기본 기능(등록·검색·저장)은 폼으로 동작하고,
    여기서는 화면을 다시 불러오지 않는 편의 기능만 더한다. 사용자 글은 항상 textContent 로 넣는다(XSS 방지). */
 (function () {
   'use strict';
@@ -131,7 +131,7 @@
       var lines = $$('#detail-ingredients tr').map(function (tr) { return '- ' + tr.cells[0].innerText.trim() + ' ' + tr.cells[1].innerText.trim(); });
       copyText(recipeData.title + '\n' + servings + '인분' + (recipeData.cook_time_min ? ' · ' + recipeData.cook_time_min + '분' : '') + '\n\n재료\n' + lines.join('\n') +
         '\n\n조리 순서\n' + recipeData.steps.map(function (s, i) { return (i + 1) + '. ' + s; }).join('\n') +
-        '\n\n작성자: ' + recipeData.author + ' · 레시피 믹스');
+        '\n\n작성자: ' + recipeData.author + ' · 버무');
     });
   }
   function copyText(text) {

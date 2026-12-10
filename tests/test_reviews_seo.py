@@ -221,7 +221,7 @@ def test_recipe_page_seo(app, client, make_user, make_recipe):
     post_review(client, rid, 5, "맛있어요", png(400, 300))
     client.post("/logout")
     html = client.get(f"/recipes/{rid}").get_data(as_text=True)
-    assert "<title>김치볶음밥 레시피 · 만드는 법 · 레시피 믹스</title>" in html
+    assert "<title>김치볶음밥 레시피 · 만드는 법 · 버무</title>" in html
     assert re.search(r'<meta name="description" content="[^"]*재료: 밥, 김치, 대파[^"]*1명, 평균 5.0점', html)
     assert re.search(r'<meta property="og:image" content="http://localhost/recipes/reviews/\d+/photo.jpg"', html)
     data = json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', html, re.S).group(1))
@@ -337,7 +337,7 @@ def test_every_page_has_share_tags(app, client, make_user, make_recipe):
 def test_recipe_without_photo_uses_default_image_and_own_text(client, make_user, make_recipe):
     rid = make_recipe(make_user(), title="들기름 비빔국수")
     head = client.get(f"/recipes/{rid}").get_data(as_text=True).split("</head>")[0]
-    assert '<meta property="og:title" content="들기름 비빔국수 레시피 · 만드는 법 · 레시피 믹스">' in head
+    assert '<meta property="og:title" content="들기름 비빔국수 레시피 · 만드는 법 · 버무">' in head
     assert re.search(r'<meta property="og:description" content="설명 재료: 밥, 김치, 대파">', head)
     assert '<meta property="og:image" content="http://localhost/static/defaults/rice.jpg">' in head
 

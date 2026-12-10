@@ -1,4 +1,4 @@
-"""레시피 믹스 - Flask 앱을 만드는 곳 (application factory)."""
+"""버무(레시피를 버무리다) - Flask 앱을 만드는 곳 (application factory). 처음 이름은 '레시피 믹스'."""
 import os
 import sqlite3
 from datetime import timedelta
@@ -18,7 +18,8 @@ except ImportError:
 from .config import Config, database_url
 from .extensions import csrf, db, login_manager
 
-SERVICE_NAME = "레시피 믹스"
+SERVICE_NAME = "버무"
+SERVICE_TAGLINE = "레시피를 버무리다"
 
 
 def _upgrade_schema():
@@ -99,7 +100,7 @@ def create_app(overrides=None):
 
     @app.context_processor
     def inject_globals():
-        return {"SERVICE_NAME": SERVICE_NAME, "is_admin": is_admin}
+        return {"SERVICE_NAME": SERVICE_NAME, "SERVICE_TAGLINE": SERVICE_TAGLINE, "is_admin": is_admin}
 
     from .ai import CHANGE_TYPES
     from .recipe_util import format_amount, format_quantity

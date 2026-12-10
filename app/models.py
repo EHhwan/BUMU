@@ -35,7 +35,7 @@ class User(UserMixin, db.Model):
 
 
 # 관리자(ADMIN_USERNAMES)가 올린 AI 레시피는 개인 닉네임 대신 서비스 이름으로 보여 준다 (운영 콘텐츠)
-HOUSE_NAME = "레시피 믹스"
+HOUSE_NAME = "버무"
 
 
 def _is_admin_user(user):
@@ -97,7 +97,7 @@ class Recipe(db.Model):
 
     @property
     def author_label(self):
-        """화면에 보여 줄 작성자 이름. 관리자가 올린 AI 레시피는 닉네임 대신 '레시피 믹스'."""
+        """화면에 보여 줄 작성자 이름. 관리자가 올린 AI 레시피는 닉네임 대신 서비스 이름('버무')."""
         if self.is_ai and _is_admin_user(self.author):
             return HOUSE_NAME
         return self.author.nickname
@@ -186,7 +186,7 @@ class RecipeSource(db.Model):
 
     @property
     def author_label(self):
-        """원본 작성자 이름: 원본이 남아 있으면 지금 기준(관리자 AI 레시피는 '레시피 믹스'), 없으면 저장해 둔 이름"""
+        """원본 작성자 이름: 원본이 남아 있으면 지금 기준(관리자 AI 레시피는 '버무'), 없으면 저장해 둔 이름"""
         return self.source_recipe.author_label if self.source_recipe else self.source_author
 
 

@@ -127,7 +127,7 @@ def test_manifest_service_worker_offline(client):
     r = client.get("/manifest.webmanifest")
     assert r.mimetype == "application/manifest+json"
     m = json.loads(r.get_data(as_text=True))
-    assert m["start_url"] == "/app" and m["display"] == "standalone" and m["name"] == "레시피 믹스"
+    assert m["start_url"] == "/app" and m["display"] == "standalone" and m["name"] == "버무"
     for icon in m["icons"]:
         assert client.get(icon["src"]).status_code == 200
     assert {i["purpose"] for i in m["icons"]} == {"any", "maskable"}

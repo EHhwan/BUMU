@@ -34,7 +34,8 @@ def canonical_url():
 # 네이버 서치어드바이저 권장: 제목 40자, 설명 80자 이내 (구글 검색 결과에서도 잘리지 않는 길이)
 TITLE_MAX = 40
 DESC_MAX = 80
-DEFAULT_DESCRIPTION = "두 레시피를 AI가 조리법에 맞게 합쳐 주는 레시피 커뮤니티. 실제로 만들어 본 사람들의 별점으로 순위를 매겨요."
+SERVICE = "버무"
+DEFAULT_DESCRIPTION = "버무, 레시피를 버무리다. 두 레시피를 AI가 조리법에 맞게 합쳐 주고, 만들어 본 사람들의 별점으로 순위를 매기는 레시피 커뮤니티."
 
 
 def _cut(text, n):
@@ -56,10 +57,10 @@ def recipe_seo(r, review, reviews):
     # 40자 안에 들어가는 것 중 가장 자세한 제목을 쓴다
     if pair:
         mix = f"{pair[0]} + {pair[1]} 믹스"
-        options = [f"{r.title} ({mix}) 레시피 · 레시피 믹스", f"{r.title} ({mix}) 레시피", f"{r.title} 레시피 · {mix}"]
+        options = [f"{r.title} ({mix}) 레시피 · {SERVICE}", f"{r.title} ({mix}) 레시피", f"{r.title} 레시피 · {mix}"]
     else:
-        options = [f"{r.title} 레시피 · 만드는 법 · 레시피 믹스"]
-    options += [f"{r.title} 레시피 · 레시피 믹스", f"{r.title} 레시피"]
+        options = [f"{r.title} 레시피 · 만드는 법 · {SERVICE}"]
+    options += [f"{r.title} 레시피 · {SERVICE}", f"{r.title} 레시피"]
     title = next((t for t in options if len(t) <= TITLE_MAX), _cut(options[-1], TITLE_MAX))
     names = ", ".join(i.name for i in r.ingredients[:8])
     parts = [r.description, f"재료: {names}" if names else ""]
@@ -88,7 +89,7 @@ def recipe_seo(r, review, reviews):
         if r.cook_time_min:
             jsonld["totalTime"] = f"PT{r.cook_time_min}M"
         if pair:
-            jsonld["keywords"] = f"{pair[0]}, {pair[1]}, 레시피 믹스, {r.title}"
+            jsonld["keywords"] = f"{pair[0]}, {pair[1]}, {SERVICE}, AI 레시피 믹스, {r.title}"
         if review and review.get("count"):
             jsonld["aggregateRating"] = {"@type": "AggregateRating", "ratingValue": review["avg"],
                                          "ratingCount": review["count"], "bestRating": 5, "worstRating": 1}

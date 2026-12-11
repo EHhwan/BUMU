@@ -1,0 +1,10 @@
+{# 헤더 종 팝업 안쪽 (notify.peek) #}
+<div class="rm-peek-head">
+  <b>알림</b>
+  <a href="{{ url_for('notify.index') }}" target="_blank" rel="noopener">전체보기 <span aria-hidden="true">↗</span><span class="rm-sr-only">(새 탭)</span></a>
+</div>
+{% if rows %}
+<ul class="rm-notify-list rm-peek-list">{% include "_notify_items.html" %}</ul>
+{% else %}
+<p class="rm-peek-empty">아직 소식이 없어요. 내 레시피를 누군가 섞어서 공개하면 여기에 알려 드려요.</p>
+{% endif %}

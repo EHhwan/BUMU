@@ -1135,3 +1135,35 @@ document.addEventListener('click', function (e) {
   e.preventDefault();
   if (window.rmToast) window.rmToast('주간 믹스 챌린지는 준비 중이에요. 열리면 이 메뉴와 알림으로 알려 드릴게요.');
 });
+
+// 헤더 종: 누르면 작은 팝업으로 최근 알림 (전체보기는 새 탭). 열면 모두 읽음으로 바꾸고 숫자를 지운다.
+(function () {
+  var bell = document.querySelector('[data-bell]');
+  var pop = document.getElementById('rm-bell-pop');
+  if (!bell || !pop || !window.fetch) return;
+  function close() { pop.hidden = true; bell.setAttribute('aria-expanded', 'false'); }
+  function markRead() {
+    var meta = document.querySelector('meta[name="csrf-token"]');
+    if (!bell.classList.contains('has-new') || !meta) return;
+    fetch(bell.dataset.bellRead, {method: 'POST', credentials: 'same-origin', headers: {'Accept': 'application/json', 'X-CSRFToken': meta.content}})
+      .then(function (r) {
+        if (!r.ok) return;
+        bell.classList.remove('has-new');
+        var c = bell.querySelector('.rm-bell-count'); if (c) c.remove();
+        bell.setAttribute('aria-label', '알림');
+      }).catch(function () {});
+  }
+  bell.addEventListener('click', function (e) {
+    e.preventDefault();
+    if (!pop.hidden) { close(); return; }
+    pop.innerHTML = '<p class="rm-peek-empty">불러오는 중…</p>';
+    pop.hidden = false;
+    bell.setAttribute('aria-expanded', 'true');
+    fetch(bell.dataset.bell, {credentials: 'same-origin', headers: {'Accept': 'text/html'}})
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); })
+      .then(function (html) { pop.innerHTML = html; markRead(); var first = pop.querySelector('a'); if (first) first.focus({preventScroll: true}); })
+      .catch(function () { window.location.href = bell.href; });  // 못 불러오면 알림 화면으로
+  });
+  document.addEventListener('click', function (e) { if (!pop.hidden && !e.target.closest('.rm-bell-wrap')) close(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !pop.hidden) { close(); bell.focus(); } });
+})();

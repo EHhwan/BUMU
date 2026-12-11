@@ -1293,3 +1293,19 @@ body.rm-drawer-open { overflow: hidden; }
 .rm-entry-rank .rm-entry-main a { font-weight: 700; }
 .rm-entry-score { flex: none; font-variant-numeric: tabular-nums; font-weight: 700; color: var(--rm-ink); }
 .rm-soon { max-width: 560px; margin: 32px auto; text-align: center; }
+
+/* ---------- 헤더 종 팝업 ---------- */
+.rm-bell-wrap { position: relative; display: inline-flex; }
+.rm-bell-pop { position: absolute; top: calc(100% + 8px); right: -8px; z-index: 1100; width: 340px; max-height: min(70vh, 460px); overflow: auto;
+  padding: 12px; background: var(--rm-surface); border: 1px solid var(--rm-line); border-radius: var(--rm-r-lg); box-shadow: var(--rm-shadow-lg); }
+.rm-bell-pop[hidden] { display: none; }
+.rm-peek-head { display: flex; justify-content: space-between; align-items: center; padding: 2px 4px 10px; font-size: 15px; }
+.rm-peek-head a { font-size: 13px; font-weight: 600; color: var(--rm-ink); }
+.rm-peek-list { gap: 6px; }
+.rm-peek-list .rm-notify { padding: 10px 12px; gap: 10px; font-size: 14px; }
+.rm-peek-list .rm-notify-ico { width: 26px; height: 26px; font-size: 13px; }
+.rm-peek-empty { margin: 4px; padding: 14px 8px; text-align: center; font-size: 14px; color: var(--rm-muted); }
+@media (max-width: 767px) {
+  .rm-bell-wrap { position: static; }
+  .rm-bell-pop { position: fixed; top: 60px; left: 12px; right: 12px; width: auto; max-height: 70vh; }
+}

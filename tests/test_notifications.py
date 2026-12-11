@@ -88,3 +88,23 @@ def test_notifications_need_login(client):
 def test_eul_particle():
     from app.notifications import eul
     assert eul("김치볶음밥") == "김치볶음밥을" and eul("된장찌개") == "된장찌개를" and eul("BLT") == "BLT을(를)"
+
+
+def test_bell_peek_popup(app, client, make_user, make_recipe):
+    alice = make_user("alice01", "앨리스")
+    bob = make_user("bob01", "밥")
+    a = make_recipe(alice, "앨리스 된장찌개")
+    m = mix(app, make_recipe, bob, "된장 김치볶음밥", a)
+    with app.app_context():
+        db.session.add(Notification(user_id=alice, kind="mixed", recipe_id=m, source_recipe_id=a))
+        db.session.get(Recipe, m).is_public = True
+        db.session.commit()
+    login(client, "alice01")
+    home = client.get("/", headers=UA).get_data(as_text=True)
+    assert 'data-bell="/notifications/peek"' in home and 'id="rm-bell-pop"' in home
+    pop = client.get("/notifications/peek", headers=UA).get_data(as_text=True)
+    assert "된장 김치볶음밥을" in pop and "새 소식" in pop
+    assert 'href="/notifications" target="_blank" rel="noopener">전체보기' in pop  # 전체보기는 새 탭
+    assert notes(app, alice) == [(m, a, True)]  # 팝업을 불러오기만 해서는 읽음이 아니다
+    r = client.post("/notifications/read-all", headers={**UA, "Accept": "application/json"})
+    assert r.get_json() == {"unread": 0} and notes(app, alice) == [(m, a, False)]

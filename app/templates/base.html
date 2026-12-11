@@ -56,10 +56,14 @@
       {% if current_user.is_authenticated %}
         {% if is_admin() %}<a class="rm-btn rm-btn-quiet rm-hide-sm" href="{{ url_for('admin.dashboard') }}">관리</a>{% endif %}
         {% set bell_unread = unread_count() %}
-        <a class="rm-bell{{ ' has-new' if bell_unread }}" href="{{ url_for('notify.index') }}" aria-label="알림{{ ' ' ~ bell_unread ~ '개 새 소식' if bell_unread else '' }}">
+        <div class="rm-bell-wrap">
+        <a class="rm-bell{{ ' has-new' if bell_unread }}" href="{{ url_for('notify.index') }}" aria-label="알림{{ ' ' ~ bell_unread ~ '개 새 소식' if bell_unread else '' }}"
+           data-bell="{{ url_for('notify.peek') }}" data-bell-read="{{ url_for('notify.read_all') }}" aria-haspopup="dialog" aria-expanded="false" aria-controls="rm-bell-pop">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
           {% if bell_unread %}<span class="rm-bell-count">{{ bell_unread if bell_unread < 100 else '99+' }}</span>{% endif %}
         </a>
+        <div class="rm-bell-pop" id="rm-bell-pop" role="dialog" aria-label="알림" hidden></div>
+        </div>
         <a class="rm-btn rm-btn-quiet rm-hide-sm{{ ' active' if nav.startswith('shopping.') }}" href="{{ url_for('shopping.index') }}">🛒 장보기</a>
         <a class="rm-btn rm-btn-quiet rm-nav-me" href="{{ url_for('main.mypage') }}">{{ current_user.nickname }}님의 레시피</a>
         <form class="rm-hide-sm" method="post" action="{{ url_for('auth.logout') }}">

@@ -10,19 +10,7 @@
 
 {% if rows %}
 <ul class="rm-notify-list">
-  {% for n in rows %}
-  <li class="rm-notify{{ ' is-new' if n.id in unread }}">
-    <span class="rm-notify-ico" aria-hidden="true">＋</span>
-    <div class="rm-notify-body">
-      <p class="mb-1">
-        {% if n.id in unread %}<span class="rm-badge rm-badge-ai">새 소식</span>{% endif %}
-        <b>{{ n.recipe.author_label }}</b>님이 내 레시피 <a href="{{ url_for('recipes.detail', recipe_id=n.source_recipe_id) }}">{{ (n.source_recipe.title if n.source_recipe else '')|eul }}</a> 섞어
-        <a class="rm-notify-title" href="{{ url_for('recipes.detail', recipe_id=n.recipe_id) }}">{{ n.recipe.title|eul }}</a> 만들었어요.
-      </p>
-      <span class="rm-small rm-muted">{{ n.created_at|kst }}</span>
-    </div>
-  </li>
-  {% endfor %}
+  {% include "_notify_items.html" %}
 </ul>
 {% else %}
 <div class="rm-panel rm-empty-note">

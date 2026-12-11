@@ -4,7 +4,7 @@
   AI 결과는 처음에 나만 보기로 저장되므로, 공개되는 순간(공개 전환·수정·등록)에 on_public() 을 부른다.
   같은 믹스·같은 원본으로는 한 번만 알리고, 믹스가 다시 비공개가 되면 목록에서 숨긴다.
 - 계보: AI 믹스의 원본이 또 믹스면 그 원본까지 거슬러 올라간 나무 (lineage), 이 레시피로 만든 믹스 목록 (mixed_from)."""
-from flask import Blueprint, redirect, render_template, url_for
+from flask import Blueprint, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 from sqlalchemy import func
 
@@ -74,12 +74,26 @@ def index():
     return render_template("notifications.html", rows=rows, unread=unread)
 
 
+PEEK_LIMIT = 5  # 종 팝업에 보여 줄 최근 알림 수
+
+
+@bp.route("/notifications/peek")
+@login_required
+def peek():
+    """헤더 종을 눌렀을 때 뜨는 작은 팝업: 최근 알림 몇 개 (읽음 처리는 화면이 따로 요청한다)"""
+    rows = db.session.scalars(_visible(db.select(Notification)).where(Notification.user_id == current_user.id)
+                              .order_by(Notification.created_at.desc(), Notification.id.desc()).limit(PEEK_LIMIT)).all()
+    return render_template("_notify_peek.html", rows=rows, unread={n.id for n in rows if n.read_at is None})
+
+
 @bp.post("/notifications/read-all")
 @login_required
 def read_all():
     db.session.execute(db.update(Notification).where(Notification.user_id == current_user.id,
                                                      Notification.read_at.is_(None)).values(read_at=utcnow()))
     db.session.commit()
+    if request.accept_mimetypes.best == "application/json":  # 팝업을 열었을 때 (화면 이동 없이)
+        return jsonify(unread=0)
     return redirect(url_for("notify.index"))
 
 

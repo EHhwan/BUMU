@@ -111,11 +111,11 @@ def new():
             # 하나 더: 붙여넣기로 채웠던 사람은 다음 글도 붙여 넣기 쉽게 붙여넣기 칸에 바로 커서를 둔다
             again_url = url_for("recipes.new", again="paste" if imported else None)
             if request.form.get("then") == "again":  # '등록하고 하나 더': 레시피 화면을 거치지 않고 빈 등록 화면으로
-                flash(Markup('‘{}’ 레시피를 등록했어요. <a class="rm-alert-link" href="{}">보기</a>').format(
+                flash(Markup('‘{}’ 레시피를 등록했어요. <a class="rm-alert-action rm-alert-action-quiet" href="{}">레시피 보기</a>').format(
                     recipe.title, url_for("recipes.detail", recipe_id=recipe.id)), "success")
                 _save_photos(recipe, up)
                 return redirect(again_url)
-            flash(Markup('레시피를 등록했어요. <a class="rm-alert-link" href="{}">하나 더 등록하기</a>').format(again_url),
+            flash(Markup('레시피를 등록했어요. <a class="rm-alert-action" href="{}">+ 하나 더 등록하기</a>').format(again_url),
                   "success")
         _save_photos(recipe, up)
         return redirect(url_for("recipes.detail", recipe_id=recipe.id))

@@ -41,7 +41,7 @@ def test_register_shows_add_another(app, client, make_user):
     login(client)
     r = client.post("/recipes/new", data={**FORM, "title": "스팸 김치볶음밥"}, headers=UA, follow_redirects=True)
     html = r.get_data(as_text=True)
-    assert "레시피를 등록했어요." in html and '<a class="rm-alert-link" href="/recipes/new">하나 더 등록하기</a>' in html
+    assert "레시피를 등록했어요." in html and '<a class="rm-alert-action" href="/recipes/new">+ 하나 더 등록하기</a>' in html
     assert "<h1" in html and "스팸 김치볶음밥" in html  # 평소처럼 등록한 레시피 화면으로
 
 
@@ -53,7 +53,7 @@ def test_register_then_again(app, client, make_user):
     page = client.get(r.headers["Location"], headers=UA).get_data(as_text=True)
     with app.app_context():
         rid = db.session.scalar(db.select(Recipe.id).where(Recipe.title == "제육<덮밥>"))
-    assert rid and f'‘제육&lt;덮밥&gt;’ 레시피를 등록했어요. <a class="rm-alert-link" href="/recipes/{rid}">보기</a>' in page
+    assert rid and f'‘제육&lt;덮밥&gt;’ 레시피를 등록했어요. <a class="rm-alert-action rm-alert-action-quiet" href="/recipes/{rid}">레시피 보기</a>' in page
     assert "<덮밥>" not in page  # 이름은 이스케이프
     assert re.search(r'<details class="rm-panel rm-import"\s+open', page)  # 빈 등록 화면, 붙여넣기 칸 열림
     assert "autofocus" not in page[page.index('id="paste"'):page.index("</textarea>")]
@@ -64,7 +64,7 @@ def test_register_then_again(app, client, make_user):
     page = client.get(r.headers["Location"], headers=UA).get_data(as_text=True)
     assert "autofocus" in page[page.index('id="paste"'):page.index("</textarea>")]
     r = client.post("/recipes/new", data={**FORM, "title": "잔치국수", "imported": "1"}, headers=UA, follow_redirects=True)
-    assert 'href="/recipes/new?again=paste">하나 더 등록하기</a>' in r.get_data(as_text=True)
+    assert 'href="/recipes/new?again=paste">+ 하나 더 등록하기</a>' in r.get_data(as_text=True)
     with app.app_context():
         assert db.session.scalar(db.select(db.func.count(Recipe.id))) == 3
 

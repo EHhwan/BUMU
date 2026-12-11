@@ -110,6 +110,16 @@ def recipe_seo(r, review, reviews):
     return {"title": title, "description": description, "image": image, "og_image": og, "card": card, "jsonld": jsonld}
 
 
+@bp.route("/favicon.ico")
+def favicon():
+    """검색 결과(구글 등) 주소 옆 작은 아이콘: 로봇은 사이트 맨 위 /favicon.ico 와 <link rel="icon"> 의 실제 파일을 읽는다
+    (data: 주소로 넣은 아이콘은 읽지 않아 지구본으로 나옴)"""
+    resp = current_app.send_static_file("favicon.ico")
+    resp.cache_control.public = True
+    resp.cache_control.max_age = 7 * 24 * 3600
+    return resp
+
+
 @bp.route("/robots.txt")
 def robots():
     body = "\n".join([

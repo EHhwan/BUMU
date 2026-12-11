@@ -404,3 +404,17 @@ def test_titles_and_descriptions_fit_naver_limits(app, client, make_user, make_r
     assert title.startswith(long_title)
     public_title, public_desc, *_ = _head_values(client.get("/?source=public").get_data(as_text=True))
     assert public_title.startswith("공공 레시피") and "식품의약품안전처" in public_desc
+
+
+def test_favicon_is_real_file_for_search(client):
+    """구글 검색 결과의 사이트 아이콘: data: 주소가 아닌 실제 파일, /favicon.ico 도 열림, 로봇이 막히지 않음"""
+    html = client.get("/").get_data(as_text=True)
+    assert 'rel="icon" href="data:' not in html
+    assert '<link rel="icon" href="/favicon.ico" sizes="48x48">' in html
+    assert 'href="/static/icons/favicon-192.png" type="image/png" sizes="192x192"' in html
+    r = client.get("/favicon.ico")
+    assert r.status_code == 200 and r.data[:4] == b"\x00\x00\x01\x00" and "max-age=604800" in r.headers["Cache-Control"]
+    for path in ("/static/icons/favicon.svg", "/static/icons/favicon-96.png", "/static/icons/favicon-192.png"):
+        assert client.get(path).status_code == 200
+    robots = client.get("/robots.txt").get_data(as_text=True)
+    assert "Disallow: /static" not in robots and "Disallow: /favicon" not in robots

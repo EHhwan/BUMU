@@ -80,12 +80,15 @@ a { text-decoration: none; color: var(--rm-ink); }
 .rm-brand:hover { color: var(--rm-display); }
 /* 로고: 후라이팬을 펜으로 그린 듯한 선 아이콘 (안은 비움) */
 .rm-brand-mark { width: 28px; height: 28px; flex: none; color: var(--rm-display); }
-.rm-brand-name { font-size: 21px; font-weight: 800; letter-spacing: -.05em; line-height: 1; }  /* 아이콘 선 두께에 맞춘 도톰한 글자 */
-.rm-footer .rm-brand-name { font-size: 18px; color: var(--rm-display); }
+.rm-brand-name { font-size: 21px; font-weight: 800; letter-spacing: -.05em; line-height: 1; }  /* 글자로 쓰는 곳(휴대폰 메뉴 제목) */
+.rm-wordmark { height: 27px; width: auto; flex: none; display: block; color: var(--rm-display); }  /* 로고 글자 (SVG, _wordmark.html) */
+.rm-footer .rm-wordmark { height: 23px; }
+@media (max-width: 767px) { .rm-wordmark { height: 25px; } }
 .rm-navlinks { display: flex; gap: 4px; flex: 1; }
-.rm-navlink { min-height: 40px; display: inline-flex; align-items: center; padding: 0 12px; border-radius: var(--rm-r-sm); color: var(--rm-muted); font-size: 14px; font-weight: 500; }
+.rm-navlink { min-height: 40px; display: inline-flex; align-items: center; padding: 0 12px; border-radius: var(--rm-r-sm); color: var(--rm-muted); font-size: 14px; font-weight: 500; white-space: nowrap; }
 .rm-navlink:hover { color: var(--rm-ink); background: var(--rm-soft); }
 .rm-navlink.active { color: var(--rm-ink); background: var(--rm-strong); font-weight: 600; }
+.rm-soon-pill { margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: var(--rm-ochre-tint); color: var(--rm-ochre-text); font-size: 11px; font-weight: 700; line-height: 1.6; }
 .rm-nav-actions { display: flex; align-items: center; gap: 8px; }
 .rm-nav-actions .rm-btn { min-height: 40px; }
 
@@ -502,7 +505,7 @@ mark.rm-ink { background: linear-gradient(transparent 30%, var(--rm-mint-tint) 3
 }
 @media (max-width: 1023px) {
   .rm-nav { flex-wrap: wrap; gap: 4px 16px; padding-bottom: 4px; }
-  .rm-navlinks { order: 3; width: 100%; margin-inline: -12px; }
+  .rm-navlinks { order: 3; flex: 0 0 100%; width: 100%; margin-inline: -12px; }  /* flex:1 이면 줄바꿈이 안 돼서 둘째 줄로 내린다 */
   .rm-nav-actions { margin-left: auto; }
   .rm-hero { grid-template-columns: 1fr 1fr; }
   .rm-hero h1 { font-size: 48px; }

@@ -41,7 +41,7 @@
 
 <header class="rm-header">
   <nav class="rm-nav" aria-label="주 메뉴">
-    <a href="{{ url_for('main.index') }}" class="rm-brand"><svg class="rm-brand-mark" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13" cy="18" r="9"/><path d="M20 11.5 29 4"/><path d="M8.5 16.5a5 5 0 0 1 4-3.5"/></svg><span class="rm-brand-name">{{ SERVICE_NAME }}</span></a>
+    <a href="{{ url_for('main.index') }}" class="rm-brand"><svg class="rm-brand-mark" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13" cy="18" r="9"/><path d="M20 11.5 29 4"/><path d="M8.5 16.5a5 5 0 0 1 4-3.5"/></svg>{% include "_wordmark.html" %}</a>
     <div class="rm-navlinks">
       <a class="rm-navlink {{ 'active' if nav in ('main.browse', 'recipes.detail') }}" href="{{ url_for('main.browse') }}"
          {{ 'aria-current=page' if nav == 'main.browse' }}>레시피 둘러보기</a>
@@ -49,6 +49,8 @@
          {{ 'aria-current=page' if nav == 'mix.index' }}>AI 레시피 믹스</a>
       <a class="rm-navlink {{ 'active' if nav.startswith('pantry.') }}" href="{{ url_for('pantry.index') }}"
          {{ 'aria-current=page' if nav == 'pantry.index' }}>보유 재료 추천</a>
+      <a class="rm-navlink {{ 'active' if nav.startswith('challenge.') }}" href="{{ url_for('challenge.index') }}"
+         {{ 'data-soon' if not challenge_open() and not is_admin() }} {{ 'aria-current=page' if nav == 'challenge.index' }}>주간 믹스 챌린지{% if not challenge_open() %}<span class="rm-soon-pill">준비 중</span>{% endif %}</a>
     </div>
     <div class="rm-nav-actions">
       {% if current_user.is_authenticated %}
@@ -138,7 +140,7 @@
 <footer class="rm-footer">
   <div class="rm-footer-inner">
     <div>
-      <a href="{{ url_for('main.index') }}" class="rm-brand"><svg class="rm-brand-mark" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13" cy="18" r="9"/><path d="M20 11.5 29 4"/><path d="M8.5 16.5a5 5 0 0 1 4-3.5"/></svg><span class="rm-brand-name">{{ SERVICE_NAME }}</span></a>
+      <a href="{{ url_for('main.index') }}" class="rm-brand"><svg class="rm-brand-mark" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13" cy="18" r="9"/><path d="M20 11.5 29 4"/><path d="M8.5 16.5a5 5 0 0 1 4-3.5"/></svg>{% include "_wordmark.html" %}</a>
       <p>AI가 만든 레시피는 실제 조리 결과를 보장하지 않아요. 재료 분량과 순서를 검토한 뒤 만들어 주세요.</p>
       <button type="button" class="rm-btn rm-btn-secondary rm-install-link" data-install hidden>📱 홈 화면에 추가</button>
       {% if config.CONTACT_EMAIL %}<p class="rm-footer-contact">문의·제휴: <a href="mailto:{{ config.CONTACT_EMAIL }}">{{ config.CONTACT_EMAIL }}</a></p>{% endif %}

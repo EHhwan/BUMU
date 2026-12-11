@@ -92,3 +92,14 @@ def test_past_challenge_and_not_admin(app, client, make_user):
     assert "지난 주제" in client.get(f"/challenge/{cid}", headers=UA).get_data(as_text=True)
     login(client)
     assert client.get("/admin/challenges").status_code == 404
+
+
+def test_nav_tab_and_wordmark(app, client, make_user):
+    html = client.get("/pantry", headers=UA).get_data(as_text=True)
+    nav = html.split('class="rm-navlinks"')[1].split("</div>")[0]
+    assert "보유 재료 추천" in nav and "주간 믹스 챌린지" in nav and "data-soon" in nav and "rm-soon-pill" in nav
+    assert nav.index("보유 재료 추천") < nav.index("주간 믹스 챌린지")  # 보유 재료 추천 옆
+    assert html.count('class="rm-wordmark"') == 2 and 'aria-label="버무"' in html  # 헤더·푸터 로고 글자
+    app.config["CHALLENGE_OPEN"] = True
+    nav = client.get("/challenge", headers=UA).get_data(as_text=True).split('class="rm-navlinks"')[1].split("</div>")[0]
+    assert "data-soon" not in nav and "rm-soon-pill" not in nav and 'aria-current=page>주간 믹스 챌린지' in nav.replace("\n", "").replace("  ", "")

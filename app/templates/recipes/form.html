@@ -54,7 +54,7 @@
   <form method="post" action="{{ url_for('recipes.import_text') }}" data-loading-form>
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <label class="rm-sr-only" for="paste">레시피 글</label>
-    <textarea id="paste" name="paste" class="form-control" rows="7" maxlength="6000" placeholder="예)
+    <textarea id="paste" name="paste" class="form-control" rows="7" maxlength="6000" {{ 'autofocus' if again == 'paste' }} placeholder="예)
 엄마표 김치볶음밥 2인분
 밥 두 공기, 신김치 한 컵 반, 대파 반 대, 스팸 반 캔
 간장 1숟갈, 참기름 조금
@@ -148,7 +148,9 @@
     {% if draft %}<p class="rm-small rm-muted mt-2">AI 결과는 기본으로 ‘나만 보기’예요. 직접 만들어 보고 괜찮으면 공개해 주세요.</p>{% endif %}
     <div class="rm-end-row">
       <a class="rm-btn rm-btn-secondary" href="{{ url_for('recipes.detail', recipe_id=recipe.id) if editing else (url_for('mix.draft', draft_id=draft.id) if draft else url_for('main.mypage')) }}">취소</a>
-      <button class="rm-btn">{{ '수정 내용 저장' if editing else ('내 레시피로 저장' if draft else '등록하기') }}</button>
+      {# 엔터로 제출할 때 기본 버튼이 '등록하기'가 되도록 문서 순서는 앞에, 화면에서는 맨 오른쪽 (rm-end-main) #}
+      <button class="rm-btn rm-end-main">{{ '수정 내용 저장' if editing else ('내 레시피로 저장' if draft else '등록하기') }}</button>
+      {% if not editing and not draft %}<button class="rm-btn rm-btn-secondary" name="then" value="again">등록하고 하나 더</button>{% endif %}
     </div>
   </div>
 </form>

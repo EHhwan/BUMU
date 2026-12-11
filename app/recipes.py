@@ -4,6 +4,7 @@ import secrets
 from flask import (Blueprint, abort, current_app, flash, jsonify, make_response, redirect, render_template, request,
                    url_for)
 from flask_login import current_user, login_required
+from markupsafe import Markup
 
 from .auth import _safe_next
 from .extensions import db
@@ -104,9 +105,18 @@ def new():
             recipe = apply_recipe_data(Recipe(author_id=current_user.id, origin="user"), data)
             db.session.add(recipe)
             db.session.commit()
-            if request.form.get("imported"):  # 붙여넣기로 채운 뒤 등록까지 했는지 (데이터 쌓기)
+            imported = bool(request.form.get("imported"))
+            if imported:  # 붙여넣기로 채운 뒤 등록까지 했는지 (데이터 쌓기)
                 events.track("recipe_import_save")
-            flash("레시피를 등록했어요.", "success")
+            # 하나 더: 붙여넣기로 채웠던 사람은 다음 글도 붙여 넣기 쉽게 붙여넣기 칸에 바로 커서를 둔다
+            again_url = url_for("recipes.new", again="paste" if imported else None)
+            if request.form.get("then") == "again":  # '등록하고 하나 더': 레시피 화면을 거치지 않고 빈 등록 화면으로
+                flash(Markup('‘{}’ 레시피를 등록했어요. <a class="rm-alert-link" href="{}">보기</a>').format(
+                    recipe.title, url_for("recipes.detail", recipe_id=recipe.id)), "success")
+                _save_photos(recipe, up)
+                return redirect(again_url)
+            flash(Markup('레시피를 등록했어요. <a class="rm-alert-link" href="{}">하나 더 등록하기</a>').format(again_url),
+                  "success")
         _save_photos(recipe, up)
         return redirect(url_for("recipes.detail", recipe_id=recipe.id))
 
@@ -120,7 +130,8 @@ def new():
     else:
         values = {"servings": 2, "cook_time_min": 20, "category": CATEGORIES[0], "is_public": True,
                   "ingredients": [], "steps": []}
-    return render_template("recipes/form.html", values=values, draft=draft, mode="new", categories=CATEGORIES)
+    return render_template("recipes/form.html", values=values, draft=draft, mode="new", categories=CATEGORIES,
+                           again=request.args.get("again"))
 
 
 @bp.get("/title-check")

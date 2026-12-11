@@ -104,7 +104,7 @@ def test_bell_peek_popup(app, client, make_user, make_recipe):
     assert 'data-bell="/notifications/peek"' in home and 'id="rm-bell-pop"' in home
     pop = client.get("/notifications/peek", headers=UA).get_data(as_text=True)
     assert "된장 김치볶음밥을" in pop and "새 소식" in pop
-    assert 'href="/notifications" target="_blank" rel="noopener">전체보기' in pop  # 전체보기는 새 탭
+    assert 'href="/notifications">전체보기' in pop and "_blank" not in pop  # 전체보기는 같은 탭에서 알림 페이지로
     assert notes(app, alice) == [(m, a, True)]  # 팝업을 불러오기만 해서는 읽음이 아니다
     r = client.post("/notifications/read-all", headers={**UA, "Accept": "application/json"})
     assert r.get_json() == {"unread": 0} and notes(app, alice) == [(m, a, False)]

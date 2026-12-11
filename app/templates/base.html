@@ -55,6 +55,7 @@
     <div class="rm-nav-actions">
       {% if current_user.is_authenticated %}
         {% if is_admin() %}<a class="rm-btn rm-btn-quiet rm-hide-sm" href="{{ url_for('admin.dashboard') }}">관리</a>{% endif %}
+        <a class="rm-btn rm-btn-sm rm-hide-sm rm-nav-new" href="{{ url_for('recipes.new') }}" {{ 'aria-current=page' if nav == 'recipes.new' }}>+ 레시피 등록</a>
         {% set bell_unread = unread_count() %}
         <div class="rm-bell-wrap">
         <a class="rm-bell{{ ' has-new' if bell_unread }}" href="{{ url_for('notify.index') }}" aria-label="알림{{ ' ' ~ bell_unread ~ '개 새 소식' if bell_unread else '' }}"
@@ -174,9 +175,11 @@
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 10.5 12 4l8.5 6.5V20a1 1 0 0 1-1 1H15v-6H9v6H4.5a1 1 0 0 1-1-1z"/></svg>홈</a>
   <a href="{{ url_for('mix.index') }}" {{ 'aria-current=page' if nav.startswith('mix.') or nav == 'recipes.compare' }}>
     <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13" cy="18" r="9"/><path d="M20 11.5 29 4"/><path d="M8.5 16.5a5 5 0 0 1 4-3.5"/></svg>믹스</a>
+  <a class="rm-tab-new" href="{{ url_for('recipes.new') if current_user.is_authenticated else url_for('auth.login', next=url_for('recipes.new')) }}" {{ 'aria-current=page' if nav == 'recipes.new' }}>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><path d="M12 8v8M8 12h8"/></svg>등록</a>
   <a href="{{ url_for('pantry.index') }}" {{ 'aria-current=page' if nav.startswith('pantry.') }}>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="2.5" width="14" height="19" rx="2.5"/><path d="M5 10h14M8.5 6v1.5M8.5 13v3"/></svg>냉장고</a>
-  <a href="{{ url_for('main.mypage') if current_user.is_authenticated else url_for('auth.login', next=url_for('main.mypage')) }}" {{ 'aria-current=page' if nav in ('main.mypage', 'recipes.new', 'recipes.edit') }}>
+  <a href="{{ url_for('main.mypage') if current_user.is_authenticated else url_for('auth.login', next=url_for('main.mypage')) }}" {{ 'aria-current=page' if nav in ('main.mypage', 'recipes.edit') }}>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 3.5h11a1 1 0 0 1 1 1v16l-6.5-4-6.5 4v-16a1 1 0 0 1 1-1z"/></svg>내 레시피</a>
 </nav>
 <div id="rm-install" class="rm-install" role="region" aria-label="홈 화면에 추가" hidden>

@@ -418,3 +418,12 @@ def test_favicon_is_real_file_for_search(client):
         assert client.get(path).status_code == 200
     robots = client.get("/robots.txt").get_data(as_text=True)
     assert "Disallow: /static" not in robots and "Disallow: /favicon" not in robots
+
+
+def test_home_search_title_and_description(client):
+    """검색 결과 제목·설명: '오늘 뭐 먹지' 고민 + 버무만의 기능(두 레시피 AI 믹스)을 앞에"""
+    html = client.get("/").get_data(as_text=True)
+    assert "<title>버무 · 오늘 뭐 먹지? 두 레시피를 AI가 하나로 버무려요</title>" in html
+    assert '<meta property="og:title" content="버무 · 오늘 뭐 먹지? 두 레시피를 AI가 하나로 버무려요">' in html
+    assert '<meta name="description" content="두 레시피를 고르면 AI가 조리법에 맞게 하나로 버무려 드립니다.' in html
+    assert "냉장고 재료로 만들 요리도 찾아 보세요." in html

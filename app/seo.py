@@ -37,7 +37,7 @@ def canonical_url():
 TITLE_MAX = 40
 DESC_MAX = 80
 SERVICE = "버무"
-DEFAULT_DESCRIPTION = "버무, 레시피를 버무리다. 두 레시피를 AI가 조리법에 맞게 합쳐 주고, 만들어 본 사람들의 별점으로 순위를 매기는 레시피 커뮤니티."
+DEFAULT_DESCRIPTION = "두 레시피를 고르면 AI가 조리법에 맞게 하나로 버무려 드립니다. 만들어 본 사람들의 별점으로 고르고, 냉장고 재료로 만들 요리도 찾아 보세요."
 
 
 def _cut(text, n):

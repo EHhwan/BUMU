@@ -21,6 +21,7 @@
       <dt>처음 온 사람</dt><dd>{{ '{:,}'.format(p.new_visitors) }}</dd>
       <dt>다시 온 사람</dt><dd>{{ '{:,}'.format(p.back_visitors) }}</dd>
       <dt>페이지 열람</dt><dd>{{ '{:,}'.format(p.views) }}</dd>
+      {% if p.filtered %}<dt>로봇·수집기로 보고 뺀 요청</dt><dd>{{ '{:,}'.format(p.filtered) }}</dd>{% endif %}
       <dt>홈 화면에 추가</dt><dd>{{ '{:,}'.format(p.installs) }}</dd>
       <dt>홈 화면 아이콘으로 열기</dt><dd>{{ '{:,}'.format(p.app_opens) }}</dd>
       <dt>회원가입</dt><dd>{{ '{:,}'.format(p.signups) }}</dd>

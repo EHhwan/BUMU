@@ -55,6 +55,11 @@ def _upgrade_schema():
             conn.execute(text("ALTER TABLE reviews ADD COLUMN photo_url VARCHAR(500)"))
         if "photo_key" not in review_cols:
             conn.execute(text("ALTER TABLE reviews ADD COLUMN photo_key VARCHAR(200)"))
+    # 방문 통계: 로봇까지 포함한 페이지 요청 수 (화면이 실제로 열린 열람 수와 비교해 걸러낸 요청을 보여 준다)
+    stat_cols = {c["name"] for c in inspect(db.engine).get_columns("daily_stats")}
+    if "requests" not in stat_cols:
+        with db.engine.begin() as conn:
+            conn.execute(text("ALTER TABLE daily_stats ADD COLUMN requests INTEGER NOT NULL DEFAULT 0"))
     # AI 믹스 결과를 저장할 때의 이름 (AI 가 지은 이름을 사용자가 바꿨는지)
     mix_cols = {c["name"] for c in inspect(db.engine).get_columns("mix_logs")}
     if "saved_title" not in mix_cols:

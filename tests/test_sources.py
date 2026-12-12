@@ -2,7 +2,7 @@
 from datetime import date
 
 import pytest
-from conftest import login
+from conftest import login, open_page
 
 from app import stats
 from app.extensions import db
@@ -21,7 +21,7 @@ def visit(client, path="/", ref=None):
     headers = {"User-Agent": UA, "Accept": HTML, "Accept-Language": "ko-KR,ko;q=0.9"}
     if ref:
         headers["Referer"] = ref
-    return client.get(path, headers=headers)
+    return open_page(client, path, headers, ref)
 
 
 def counts(app):
@@ -78,7 +78,8 @@ def test_direct_visit_and_site_url_is_internal(app):
 
 
 def test_bots_and_admin_not_counted(app, make_user):
-    app.test_client().get("/", headers={"User-Agent": "Googlebot/2.1", "Accept": HTML, "Referer": "https://www.google.com/"})
+    open_page(app.test_client(), "/", {"User-Agent": "Googlebot/2.1", "Accept": HTML, "Accept-Language": "ko",
+                                       "Referer": "https://www.google.com/"}, "https://www.google.com/")
     make_user("boss01", "관리자")
     app.config["ADMIN_USERNAMES"] = {"boss01"}
     admin = app.test_client()

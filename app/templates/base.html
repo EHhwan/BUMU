@@ -41,7 +41,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
   {% block head %}{% endblock %}
 </head>
-<body class="d-flex flex-column min-vh-100">
+<body class="d-flex flex-column min-vh-100" {{ 'data-hit' if count_page() }}>
 
 <header class="rm-header">
   <nav class="rm-nav" aria-label="주 메뉴">

@@ -1167,3 +1167,11 @@ document.addEventListener('click', function (e) {
   document.addEventListener('click', function (e) { if (!pop.hidden && !e.target.closest('.rm-bell-wrap')) close(); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !pop.hidden) { close(); bell.focus(); } });
 })();
+
+// ---------- 방문 통계: 화면이 브라우저에서 실제로 열렸을 때만 한 번 알린다 ----------
+// 페이지만 내려받고 화면을 띄우지 않는 로봇·수집기는 이 신호를 보내지 않아 방문자에서 빠진다.
+(function () {
+  if (!document.body || !document.body.hasAttribute('data-hit') || navigator.webdriver || !window.fetch) return;
+  var body = new URLSearchParams({p: location.pathname + location.search, r: document.referrer || ''});
+  fetch('/stats/hit', {method: 'POST', body: body, credentials: 'same-origin', keepalive: true}).catch(function () {});
+})();

@@ -1,13 +1,15 @@
 """방문 통계와 홈 화면에 추가(PWA).
 
-- 방문 통계: 페이지를 열 때마다 하루 숫자만 더한다. 방문자는 무작위 번호 쿠키로만 구분하고
+- 방문 통계: 하루 숫자만 더한다. 방문자는 무작위 번호 쿠키로만 구분하고
   IP·주소·사용자 정보는 저장하지 않는다. 운영자(ADMIN_USERNAMES)만 /stats 에서 본다.
+  서버는 페이지 요청 수(requests)만 세고, 열람·방문자·유입 경로는 화면이 브라우저에서 실제로 열려
+  /stats/hit 신호가 왔을 때만 센다. 화면을 띄우지 않는 로봇·수집기는 신호를 보내지 않아 빠진다.
 - 홈 화면에 추가: manifest, 서비스 워커(/sw.js), 인터넷이 끊겼을 때 보이는 /offline 화면.
   홈 화면 아이콘은 /app 으로 열리므로 '앱으로 연 횟수'를 셀 수 있다."""
 import re
 import secrets
 from datetime import date, datetime, time, timedelta
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 from flask import (Blueprint, abort, current_app, jsonify, make_response, redirect, render_template, request,
                    send_from_directory, session, url_for)
@@ -45,7 +47,7 @@ def is_admin():
 
 def _add(day, **counts):
     """그날 줄이 없으면 만들고, 있으면 숫자만 더한다. SQLite·PostgreSQL 모두 ON CONFLICT 를 지원한다."""
-    cols = ["views", "visitors", "new_visitors", "app_opens", "installs"]
+    cols = ["views", "visitors", "new_visitors", "app_opens", "installs", "requests"]
     vals = {c: int(counts.get(c, 0)) for c in cols}
     db.session.execute(text(
         "INSERT INTO daily_stats (day, " + ", ".join(cols) + ") VALUES (:day, "
@@ -67,15 +69,21 @@ def _count_visitor(vid, day):
     return "back" if back else None
 
 
-def _countable(response):
-    # 브라우저는 화면을 열 때 Accept 에 text/html 을 보낸다. Render 상태 검사·모니터링 도구는 보통 보내지 않으므로
-    # 이것으로 사람이 아닌 요청을 한 번 더 거른다 (상태 검사가 몇 초마다 / 를 열어 방문자로 잡히는 것 방지).
-    # 실제 브라우저는 항상 언어 설정(Accept-Language, 예: ko-KR)을 보낸다. 이름을 숨긴 수집 프로그램은 대부분 보내지 않으므로
-    # 이것이 없는 요청은 세지 않는다 (새 도메인·사이트맵 제출 뒤 몰려오는 로봇이 방문자로 잡히는 것 방지).
+def _page_response(response):
+    """화면(HTML) 페이지 응답인지. 로봇 요청도 포함해 '페이지 요청 수'로 센다."""
     return (request.method == "GET" and response.status_code == 200 and response.mimetype == "text/html"
-            and "text/html" in request.headers.get("Accept", "")
-            and bool(request.headers.get("Accept-Language", "").strip())
-            and request.endpoint not in SKIP_ENDPOINTS and not BOT_UA.search(request.user_agent.string or ""))
+            and request.endpoint not in SKIP_ENDPOINTS)
+
+
+def _human_request():
+    # 실제 브라우저는 항상 언어 설정(Accept-Language, 예: ko-KR)을 보낸다. 이름을 숨긴 수집 프로그램은 대부분 보내지 않는다.
+    return bool(request.headers.get("Accept-Language", "").strip()) and not BOT_UA.search(request.user_agent.string or "")
+
+
+@bp.app_template_global()
+def count_page():
+    """이 화면이 열리면 브라우저가 /stats/hit 신호를 보낼지 (없는 주소·운영자 화면·운영자 브라우저는 보내지 않음)"""
+    return bool(request.endpoint) and request.endpoint not in SKIP_ENDPOINTS and not _is_staff()
 
 
 def _is_staff():
@@ -109,13 +117,18 @@ DIRECT = "직접 방문"
 TAG_RE = re.compile(r"[^0-9a-z가-힣._-]")
 
 
-def classify_source():
-    """이번 요청이 어디서 왔는지. 사이트 안에서 옮겨 다닌 것이면 None.
-    ① 링크 표시(?from= 또는 ?utm_source=) ② 이전 사이트 주소의 도메인 ③ 둘 다 없으면 '직접 방문'"""
-    tag = TAG_RE.sub("", (request.args.get("from") or request.args.get("utm_source") or "").strip().lower())[:30]
+def classify_source(path=None, ref=None):
+    """열린 화면(path, 예: /?from=insta)이 어디서 왔는지. 사이트 안에서 옮겨 다닌 것이면 None.
+    ① 링크 표시(?from= 또는 ?utm_source=) ② 이전 사이트 주소(ref)의 도메인 ③ 둘 다 없으면 '직접 방문'
+    path·ref 를 주지 않으면 이번 요청의 주소와 Referer 를 쓴다."""
+    if path is None:
+        args, ref = request.args, request.referrer
+    else:
+        q = parse_qs(urlsplit(path).query)
+        args = {k: v[0] for k, v in q.items() if v}
+    tag = TAG_RE.sub("", (args.get("from") or args.get("utm_source") or "").strip().lower())[:30]
     if tag:
         return KNOWN_TAGS.get(tag, f"링크: {tag}")
-    ref = request.referrer
     if not ref:
         return DIRECT
     host = (urlsplit(ref).hostname or "").lower()
@@ -131,9 +144,9 @@ def classify_source():
     return host.removeprefix("www.")[:40]
 
 
-def _count_source(day):
+def _count_source(day, path=None, ref=None):
     """같은 브라우저가 같은 경로로 오늘 이미 들어왔으면 세지 않는다 (서명된 세션 쿠키에 오늘 본 경로를 기억)."""
-    src = classify_source()
+    src = classify_source(path, ref)
     if not src:
         return
     seen = session.get("rm_src") or {}
@@ -152,33 +165,47 @@ def _valid_vid(value):
 
 
 @bp.after_app_request
-def count_visit(response):
-    """페이지를 연 횟수와 방문자 수를 센다. 통계가 실패해도 화면은 그대로 보낸다.
-    관리자(ADMIN_USERNAMES)와 관리자로 로그인한 적 있는 브라우저는 세지 않는다."""
+def count_request(response):
+    """페이지 요청 수(로봇 포함)만 세고, 방문자 번호 쿠키가 없으면 준다. 열람·방문자는 /stats/hit 에서 센다.
+    관리자(ADMIN_USERNAMES)와 관리자로 로그인한 적 있는 브라우저는 세지 않는다. 통계가 실패해도 화면은 그대로 보낸다."""
     if request.endpoint == "stats.healthz":  # 서버 깨우기용 주소는 로그인 정보도 읽지 않는다 (DB 조회 0번)
         return response
     _mark_staff(response)
-    if not _countable(response) or _is_staff():
+    if not _page_response(response) or _is_staff():
         return response
-    vid = request.cookies.get(COOKIE)
-    new_cookie = not _valid_vid(vid)
-    if new_cookie:
-        vid = secrets.token_hex(16)
     try:
         db.session.rollback()  # 화면을 만들며 커밋하지 않은 것이 통계와 함께 저장되지 않게
-        day = today_kst()
-        kind = _count_visitor(vid, day)
-        _add(day, views=1, visitors=1 if kind else 0, new_visitors=1 if kind == "new" else 0)
-        _count_source(day)
+        _add(today_kst(), requests=1)
         db.session.commit()
     except Exception:  # noqa: BLE001 - 통계 때문에 페이지가 깨지면 안 된다
         db.session.rollback()
-        current_app.logger.exception("방문 통계 저장 실패")
-        return response
-    if new_cookie:
-        response.set_cookie(COOKIE, vid, max_age=COOKIE_DAYS * 86400, httponly=True, samesite="Lax",
+        current_app.logger.exception("페이지 요청 통계 저장 실패")
+    if not _valid_vid(request.cookies.get(COOKIE)):
+        response.set_cookie(COOKIE, secrets.token_hex(16), max_age=COOKIE_DAYS * 86400, httponly=True, samesite="Lax",
                             secure=current_app.config.get("SESSION_COOKIE_SECURE", False))
     return response
+
+
+@bp.route("/stats/hit", methods=["POST"])
+@csrf.exempt  # 숫자만 더하는 신호. 같은 방문자는 하루 한 번만 방문자로 센다
+def hit():
+    """화면이 브라우저에서 실제로 열렸다는 신호 (app.js 가 보냄). 이때 열람·방문자·유입 경로를 센다.
+    쿠키를 저장하지 않는 프로그램은 방문자 번호가 없어 세지 않는다."""
+    vid = request.cookies.get(COOKIE)
+    if _is_staff() or not _human_request() or not _valid_vid(vid):
+        return "", 204
+    path = (request.form.get("p") or "/")[:500]
+    ref = (request.form.get("r") or "")[:500] or None
+    try:
+        day = today_kst()
+        kind = _count_visitor(vid, day)
+        _add(day, views=1, visitors=1 if kind else 0, new_visitors=1 if kind == "new" else 0)
+        _count_source(day, path, ref)
+        db.session.commit()
+    except Exception:  # noqa: BLE001
+        db.session.rollback()
+        current_app.logger.exception("방문 통계 저장 실패")
+    return "", 204
 
 
 # ---------- 서버 깨어 있게 하기 ----------
@@ -258,16 +285,24 @@ def _since_utc(day):
     return datetime.combine(day, time()) - timedelta(hours=9)
 
 
+def _filtered(requests, views):
+    """로봇·수집기로 보고 뺀 페이지 요청 = 서버가 받은 페이지 요청 - 화면이 실제로 열린 열람.
+    요청 수를 세기 전(바꾸기 전) 날은 0. 브라우저 캐시로 연 화면 때문에 열람이 더 많을 수 있어 0 아래로는 내리지 않는다."""
+    return max(0, (requests or 0) - (views or 0)) if requests else 0
+
+
 def _period(start):
     s = db.session.execute(db.select(
         func.coalesce(func.sum(DailyStat.views), 0), func.coalesce(func.sum(DailyStat.visitors), 0),
         func.coalesce(func.sum(DailyStat.new_visitors), 0), func.coalesce(func.sum(DailyStat.app_opens), 0),
-        func.coalesce(func.sum(DailyStat.installs), 0)).where(DailyStat.day >= start)).one()
+        func.coalesce(func.sum(DailyStat.installs), 0), func.coalesce(func.sum(DailyStat.requests), 0),
+        func.coalesce(func.sum(DailyStat.views).filter(DailyStat.requests > 0), 0))
+        .where(DailyStat.day >= start)).one()
     since = _since_utc(start)
     count = lambda model, *where: db.session.scalar(db.select(func.count()).select_from(model).where(*where))  # noqa: E731
     return {
         "views": s[0], "visitors": s[1], "new_visitors": s[2], "back_visitors": s[1] - s[2],
-        "app_opens": s[3], "installs": s[4],
+        "app_opens": s[3], "installs": s[4], "filtered": _filtered(s[5], s[6]),
         "signups": count(User, User.created_at >= since),
         "recipes": count(Recipe, Recipe.created_at >= since, Recipe.origin != "public"),
         "ai_calls": count(AICall, AICall.at >= since),
@@ -335,6 +370,7 @@ def _day_detail(day):
     count = lambda model, col, *w: db.session.scalar(db.select(func.count()).select_from(model).where(col >= since, col < until, *w))  # noqa: E731
     numbers = {"visitors": stat.visitors if stat else 0, "new_visitors": stat.new_visitors if stat else 0,
                "views": stat.views if stat else 0, "app_opens": stat.app_opens if stat else 0, "installs": stat.installs if stat else 0,
+               "requests": stat.requests if stat else 0, "filtered": _filtered(stat.requests, stat.views) if stat else 0,
                "signups": count(User, User.created_at), "recipes": count(Recipe, Recipe.created_at, Recipe.origin != "public"),
                "ai_calls": count(AICall, AICall.at), "reviews": count(Review, Review.created_at)}
     sources = db.session.execute(db.select(SourceStat.source, SourceStat.visits).where(SourceStat.day == day)

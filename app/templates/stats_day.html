@@ -16,7 +16,8 @@
 
 <div class="rm-admin-kpis">
   <div class="rm-stat-card"><h2>방문자</h2><div class="rm-stat-big">{{ n.visitors }}<small>명</small></div>
-    <p class="rm-small rm-muted mb-0">처음 {{ n.new_visitors }} · 다시 {{ n.visitors - n.new_visitors }} · 페이지 {{ n.views }}번</p></div>
+    <p class="rm-small rm-muted mb-0">처음 {{ n.new_visitors }} · 다시 {{ n.visitors - n.new_visitors }} · 페이지 {{ n.views }}번</p>
+    {% if n.requests %}<p class="rm-small rm-muted mb-0">로봇·수집기로 보고 뺀 요청 {{ n.filtered }}번</p>{% endif %}</div>
   <div class="rm-stat-card"><h2>회원가입</h2><div class="rm-stat-big">{{ n.signups }}<small>명</small></div>
     <p class="rm-small rm-muted mb-0">홈 화면 추가 {{ n.installs }} · 아이콘으로 열기 {{ n.app_opens }}</p></div>
   <div class="rm-stat-card"><h2>AI 믹스</h2><div class="rm-stat-big">{{ detail.mixes|length }}<small>번</small></div>

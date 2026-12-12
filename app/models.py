@@ -359,6 +359,7 @@ class DailyStat(db.Model):
     new_visitors = db.Column(db.Integer, nullable=False, default=0)   # 그중 처음 온 방문자
     app_opens = db.Column(db.Integer, nullable=False, default=0)      # 홈 화면 아이콘으로 연 횟수
     installs = db.Column(db.Integer, nullable=False, default=0)       # 홈 화면에 추가한 횟수
+    requests = db.Column(db.Integer, nullable=False, default=0)       # 페이지 요청 (로봇·수집기 포함). 열람(views)과의 차이 = 걸러낸 요청
 
 
 class Visitor(db.Model):

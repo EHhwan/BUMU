@@ -60,6 +60,15 @@ def make_recipe(app):
     return make
 
 
+def open_page(client, path="/", headers=None, ref=None):
+    """브라우저처럼 화면을 연다: 페이지를 받고, 화면이 열렸다는 신호(/stats/hit)를 보낸다 (app.js 와 같게).
+    방문 통계(열람·방문자·유입 경로)는 이 신호가 와야 센다."""
+    r = client.get(path, headers=headers or {})
+    if r.status_code == 200 and "data-hit>" in r.get_data(as_text=True):
+        client.post("/stats/hit", data={"p": path, "r": ref or ""}, headers=headers or {})
+    return r
+
+
 def login(client, username="cook01", password="password123"):
     return client.post("/login", data={"username": username, "password": password})
 

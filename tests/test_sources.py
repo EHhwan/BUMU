@@ -74,6 +74,7 @@ def test_direct_visit_and_site_url_is_internal(app):
     visit(app.test_client())
     app.config["SITE_URL"] = "https://bumu.kr"
     visit(app.test_client(), ref="https://bumu.kr/recipes/1")  # 우리 도메인에서 온 것은 사이트 안 이동
+    visit(app.test_client(), ref="https://www.bumu.kr/")       # www 주소도 같은 사이트
     assert counts(app) == {"직접 방문": 1}
 
 

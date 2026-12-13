@@ -2,7 +2,7 @@
 import re
 
 import pytest
-from conftest import MIX_ANSWER, login
+from conftest import MIX_ANSWER, login, open_page
 
 from app.extensions import db
 from app.models import EventStat, MixLog
@@ -31,7 +31,7 @@ def _logs(app):
 def test_member_mix_is_logged_then_saved(app, client, pool, fake_ai):
     fake_ai(MIX_ANSWER)
     login(client)
-    client.get("/mix", headers=UA)
+    open_page(client, "/mix", UA)
     data = {"own": pool["kimchi"], "other": pool["egg"], "goal": "한 그릇", "servings": 2}
     r = client.post("/mix", data=data, headers=UA)
     draft_url = r.headers["Location"]
@@ -101,3 +101,14 @@ def test_stats_page_shows_flow_and_mix_summary(app, client, pool, fake_ai):
     html = client.get("/stats").get_data(as_text=True)
     assert "이용 흐름" in html and "만들기 누름" in html and "AI 믹스 기록" in html
     assert "김치볶음밥 + 대파 달걀 덮밥" in html and "👍 1" in html
+
+
+def test_mix_view_needs_real_page_open(app, client):
+    """믹스 화면을 받아 가기만 하는 수집기는 '믹스 화면 열기'에 들어가지 않는다"""
+    for _ in range(3):
+        app.test_client().get("/mix", headers=UA)
+    app.test_client().get("/mix", headers={"User-Agent": "Mozilla/5.0 (compatible; GPTBot/1.2)", "Accept-Language": "en"})
+    assert _events(app).get("mix_view", 0) == 0
+    open_page(client, "/mix", UA)          # 실제로 열린 손님 화면
+    open_page(client, "/pantry", UA)       # 다른 화면은 믹스로 세지 않음
+    assert _events(app)["mix_view"] == 1

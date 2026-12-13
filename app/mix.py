@@ -121,8 +121,7 @@ def _guest_index():
         d = guest.new_guest_draft(result, [source_info(a), source_info(b)], goal)
         events.log_mix(a, b, goal, servings, result, False, guest_draft_id=d.id)
         return redirect(url_for("mix.guest_draft", gid=d.id, t=d.token))
-    events.track("mix_view")
-    return render_template("mix/index.html", **ctx)
+    return render_template("mix/index.html", **ctx)  # '믹스 화면 열기'는 화면이 실제로 열린 신호(/stats/hit)에서 센다
 
 
 @bp.route("/mix", methods=["GET", "POST"])
@@ -162,8 +161,7 @@ def index():
         draft = new_draft("ai_mix", result, [source_info(own), source_info(other)], goal)
         events.log_mix(own, other, goal, servings, result, False, user_id=current_user.id, draft_id=draft.id)
         return redirect(url_for("mix.draft", draft_id=draft.id))
-    events.track("mix_view")
-    return render_template("mix/index.html", **ctx)
+    return render_template("mix/index.html", **ctx)  # '믹스 화면 열기'는 화면이 실제로 열린 신호(/stats/hit)에서 센다
 
 
 @bp.route("/mix/pairing")

@@ -134,8 +134,8 @@ def classify_source(path=None, ref=None):
     host = (urlsplit(ref).hostname or "").lower()
     own = {(urlsplit(request.host_url).hostname or "").lower(),
            (urlsplit(current_app.config.get("SITE_URL") or "").hostname or "").lower()}
-    if not host or host in own:
-        return None  # 우리 사이트 안에서 이동
+    if not host or host.removeprefix("www.") in {h.removeprefix("www.") for h in own}:
+        return None  # 우리 사이트 안에서 이동 (www.bumu.kr 도 같은 사이트)
     if host.startswith("google.") or ".google." in host:
         return "구글 검색"
     for domain, label in KNOWN_SOURCES:
@@ -202,6 +202,9 @@ def hit():
         _add(day, views=1, visitors=1 if kind else 0, new_visitors=1 if kind == "new" else 0)
         _count_source(day, path, ref)
         db.session.commit()
+        if urlsplit(path).path == "/mix":  # 믹스 화면도 실제로 열렸을 때만 (페이지만 받아 가는 수집기 제외)
+            from . import events
+            events.track("mix_view")
     except Exception:  # noqa: BLE001
         db.session.rollback()
         current_app.logger.exception("방문 통계 저장 실패")

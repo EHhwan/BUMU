@@ -10,6 +10,7 @@ from sqlalchemy.orm import selectinload
 from .extensions import db
 from .models import CATEGORIES, Bookmark, Ingredient, Like, Recipe, RecipeSource, Review, User
 from .public_recipes import PUBLIC_USERNAME
+from . import mix_cache
 from .pairing import profile, recommend
 from .services import card_context, like_count_column, popular_mixes, popular_this_week, review_order_columns
 
@@ -62,6 +63,7 @@ def _browse_query(source, q, category, max_time):
     return stmt
 
 
+COMBO_CANDIDATES = 9  # 추천 조합 후보 수. 첫 화면(3개)과 관리자 '결과 미리 만들기'(6개)가 같은 후보에서 고르게 고정
 COMBO_POOL_SECONDS = 600  # 추천 조합 후보(레시피 특징)는 10분마다 새로 읽는다 (테스트에서는 매번)
 
 
@@ -79,27 +81,32 @@ def _combo_pool():
     return store["pool"]
 
 
-def front_combos(limit=3):
+def front_combos(limit=3, personal=True):
     """첫 화면 '오늘의 추천 조합' (예상 궁합이 높은 두 레시피). 로그인했고 내 레시피가 있으면 '내 레시피 + 다른 레시피'로,
-    아니면 공개 레시피끼리. 누르면 그 두 레시피가 골라진 믹스 화면으로 간다. (AI 사용 안 함)"""
+    아니면 공개 레시피끼리. AI 결과가 미리 만들어진 조합(ready)을 먼저 보여 준다: 누르면 기다림 없이 바로 결과.
+    (AI 사용 안 함. personal=False 면 손님에게 보이는 조합 — 관리자 '결과 미리 만들기'에서 씀)"""
     pool = _combo_pool()
     seed = date.today().toordinal()
     picks = []
-    if current_user.is_authenticated:
+    want = max(limit, COMBO_CANDIDATES)  # 후보를 넉넉히 골라 결과가 준비된 조합을 앞으로
+    if personal and current_user.is_authenticated:
         own = db.session.scalars(db.select(Recipe).options(selectinload(Recipe.ingredients))
                                  .where(Recipe.author_id == current_user.id, Recipe.origin == "user")
                                  .order_by(Recipe.created_at.desc()).limit(30)).all()
         if own:
             own_ids = {r.id for r in own}
-            picks = recommend([profile(r) for r in own], [p for p in pool if p["id"] not in own_ids], limit, seed)
+            picks = recommend([profile(r) for r in own], [p for p in pool if p["id"] not in own_ids], want, seed)
     if not picks:
-        picks = recommend(pool, pool, limit, seed)
+        picks = recommend(pool, pool, want, seed)
     ids = {i for a, b, _ in picks for i in (a, b)}
     me = current_user.id if current_user.is_authenticated else None
     # 보관해 둔 사이에 비공개로 바뀌거나 지워진 레시피는 빼고 보여 준다
     visible = or_(Recipe.is_public.is_(True), Recipe.author_id == me) if me else Recipe.is_public.is_(True)
     by_id = {r.id: r for r in db.session.scalars(db.select(Recipe).where(Recipe.id.in_(ids), visible))} if ids else {}
-    return [{"a": by_id[a], "b": by_id[b], **res} for a, b, res in picks if a in by_id and b in by_id]
+    combos = [{"a": by_id[a], "b": by_id[b], **res, "ready": mix_cache.ready(by_id[a], by_id[b])}
+              for a, b, res in picks if a in by_id and b in by_id]
+    combos.sort(key=lambda c: not c["ready"])  # 결과가 있는 조합 먼저 (그 안의 순서는 그대로)
+    return combos[:limit]
 
 
 def _count(stmt):

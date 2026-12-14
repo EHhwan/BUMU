@@ -32,6 +32,13 @@ def get(a, b, goal, servings):
     return json.loads(row.payload)
 
 
+def ready(a, b, goal="", servings=None):
+    """이 조합의 결과가 저장돼 있는지만 본다 (사용 횟수는 세지 않음). servings 가 없으면 A 의 인분."""
+    servings = servings or a.servings or 2
+    row = db.session.get(MixCache, cache_key(a, b, goal, servings))
+    return row is not None and row.created_at >= utcnow() - timedelta(days=MAX_AGE_DAYS)
+
+
 def put(a, b, goal, servings, result):
     key = cache_key(a, b, goal, servings)
     row = db.session.get(MixCache, key)

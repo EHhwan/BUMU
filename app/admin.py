@@ -86,9 +86,38 @@ def dashboard():
     recent_reviews = db.session.scalars(db.select(Review).order_by(Review.created_at.desc()).limit(5)).all()
     recent_recipes = db.session.scalars(db.select(Recipe).where(Recipe.origin != "public")
                                         .order_by(Recipe.created_at.desc()).limit(5)).all()
+    from .main import front_combos  # 순환 import 를 피해 여기서
+    combos = front_combos(WARM_COMBOS, personal=False)
     return render_template("admin/dashboard.html", tab="dashboard", today_counts=today_counts, ai_week=ai_week,
                            ai_peak=ai_peak, top_ai=top_ai, public=public, totals=totals, settings=settings,
-                           recent_reviews=recent_reviews, recent_recipes=recent_recipes)
+                           recent_reviews=recent_reviews, recent_recipes=recent_recipes, combos=combos)
+
+
+WARM_COMBOS = 6  # 첫 화면에 보일 수 있는 추천 조합 후보 수 (첫 화면은 이 중 결과가 준비된 것부터 3개)
+
+
+@bp.post("/combos/warm")
+def warm_combo():
+    """추천 조합 하나의 AI 결과를 미리 만들어 둔다. 그러면 손님이 첫 화면에서 그 조합을 누를 때 기다림 없이 바로 결과.
+    한 번에 하나씩 (AI 한 번 ≈ 10~20초)."""
+    from . import ai, mix_cache
+    from .services import ai_error_message
+    a = db.session.get(Recipe, request.form.get("a", type=int) or 0)
+    b = db.session.get(Recipe, request.form.get("b", type=int) or 0)
+    if not a or not b or not a.is_public or not b.is_public or a.id == b.id:
+        abort(400)
+    servings = a.servings or 2
+    if mix_cache.ready(a, b, "", servings):
+        flash("이미 결과가 준비된 조합이에요.", "info")
+        return redirect(url_for("admin.dashboard") + "#combos")
+    try:
+        result = ai.mix_recipes(a, b, "", servings)
+    except ai.AIUnavailable as e:
+        flash(ai_error_message(e), "danger")
+        return redirect(url_for("admin.dashboard") + "#combos")
+    mix_cache.put(a, b, "", servings, result)
+    flash(f"‘{a.title} + {b.title}’ 결과를 만들어 뒀어요: {result['title']}", "success")
+    return redirect(url_for("admin.dashboard") + "#combos")
 
 
 # ---------- 레시피 ----------

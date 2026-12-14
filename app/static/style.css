@@ -818,12 +818,39 @@ mark.rm-ink { background: linear-gradient(transparent 30%, var(--rm-mint-tint) 3
 .rm-hero-front { align-items: center; }
 .rm-combo-more { margin-top: auto; padding-top: 12px; font-size: 14px; font-weight: 600; color: var(--rm-ink); text-decoration: none; }
 @media (max-width: 1023px) { .rm-hero-front h1 { font-size: 42px; } }
+/* 첫 화면 오른쪽: 믹스 결과 예시(A + B = C) → 오늘의 추천 조합 */
+.rm-hero-side { display: grid; gap: 16px; align-content: start; min-width: 0; }
+.rm-showcase { display: grid; gap: 12px; padding: 20px; border-radius: var(--rm-r-xl); background: var(--rm-surface);
+  border: 1px solid rgba(0, 0, 0, .07); border-top: 4px solid var(--rm-peach, #ffb084); box-shadow: var(--rm-shadow-sm);
+  color: var(--rm-body); text-decoration: none; transition: box-shadow .15s ease-out, transform .15s ease-out; }
+a.rm-showcase:hover { box-shadow: var(--rm-shadow-md); transform: translateY(-1px); color: var(--rm-body); }
+.rm-show-eq { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.rm-show-src { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 6px 10px 6px 6px; border-radius: 999px;
+  background: var(--rm-canvas); border: 1px solid var(--rm-line); font-size: 14px; font-weight: 600; color: var(--rm-ink); }
+.rm-show-src:not(:has(img)) { padding-left: 12px; }
+.rm-show-src img { width: 32px; height: 32px; flex: none; border-radius: 50%; object-fit: cover; background: var(--rm-strong); }
+.rm-show-src span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rm-show-op { flex: none; font-size: 18px; color: var(--rm-muted); }
+.rm-show-result { display: flex; align-items: center; gap: 14px; padding: 12px; border-radius: var(--rm-r-md); background: var(--rm-lavender-tint); }
+.rm-show-result::before { content: "="; flex: none; font-size: 20px; font-weight: 700; color: var(--rm-lavender-text); }
+.rm-show-result img { width: 72px; height: 72px; flex: none; border-radius: var(--rm-r-md); object-fit: cover; background: var(--rm-strong); }
+.rm-show-body { display: grid; gap: 4px; justify-items: start; min-width: 0; }
+.rm-show-body strong { font-size: 19px; line-height: 1.3; color: var(--rm-ink); letter-spacing: -.01em; }
+.rm-show-desc { font-size: 14px; line-height: 1.5; color: var(--rm-muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.rm-show-changes { display: grid; gap: 4px; font-size: 14px; line-height: 1.5; color: var(--rm-body); }
+.rm-show-changes span { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+.rm-show-changes b { display: inline-block; min-width: 48px; margin-right: 4px; padding: 0 6px; border-radius: 6px; background: var(--rm-canvas);
+  font-size: 12px; font-weight: 700; text-align: center; color: var(--rm-lavender-text); }
+.rm-show-go { font-size: 14px; font-weight: 700; color: var(--rm-ink); }
+.rm-combo-go { flex: none; padding: 4px 10px; border-radius: 999px; background: var(--rm-ink); color: #fff; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.rm-hero-side .rm-combo-more { margin-top: 4px; }
 @media (max-width: 767px) {
   .rm-hero-front { padding: 4px 0 20px; }
   .rm-hero-front h1 { font-size: 32px; }
-  .rm-hero-facts { margin-top: 16px; gap: 4px 16px; }
-  .rm-hero-facts li:last-child { display: none; }
   .rm-combo-board { padding: 16px; }
+  .rm-showcase { padding: 16px; }
+  .rm-show-result img { width: 64px; height: 64px; }
+  .rm-show-body strong { font-size: 17px; }
 }
 
 /* ---------- 휴대폰 아래 메뉴 ---------- */

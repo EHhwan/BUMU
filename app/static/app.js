@@ -891,7 +891,8 @@ document.addEventListener('error', function (e) {
 function rmEvent(name) {
   var meta = document.querySelector('meta[name="csrf-token"]');
   if (!window.fetch || !meta) return;
-  fetch('/events/' + name, {method: 'POST', credentials: 'same-origin', headers: {'X-CSRFToken': meta.content}}).catch(function () {});
+  // keepalive: 링크를 눌러 다른 화면으로 넘어가도 기록이 끊기지 않게
+  fetch('/events/' + name, {method: 'POST', credentials: 'same-origin', keepalive: true, headers: {'X-CSRFToken': meta.content}}).catch(function () {});
 }
 
 // ---------- 공유 창: 휴대폰 공유(카톡·문자 등) · 링크 복사 · 텍스트 복사 · 이미지 저장 ----------
@@ -1175,3 +1176,9 @@ document.addEventListener('click', function (e) {
   var body = new URLSearchParams({p: location.pathname + location.search, r: document.referrer || ''});
   fetch('/stats/hit', {method: 'POST', body: body, credentials: 'same-origin', keepalive: true}).catch(function () {});
 })();
+
+// ---------- 첫 화면 버튼별로 몇 번 눌렸는지 (data-track="이름") ----------
+document.addEventListener('click', function (e) {
+  var el = e.target.closest && e.target.closest('[data-track]');
+  if (el) rmEvent(el.getAttribute('data-track'));
+});

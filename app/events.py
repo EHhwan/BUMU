@@ -15,6 +15,12 @@ bp = Blueprint("events", __name__)
 
 # 통계 화면에 보여 줄 순서와 이름
 EVENTS = {
+    "home_mix": "첫 화면: 섞어 보기 버튼",
+    "home_pantry": "첫 화면: 냉장고 재료로 찾기 버튼",
+    "home_showcase": "첫 화면: 믹스 예시 카드",
+    "home_combo": "첫 화면: 추천 조합 누름",
+    "home_more": "첫 화면: 다른 조합 직접 고르기",
+    "mix_quick": "추천 조합 결과 바로 보기",
     "mix_view": "믹스 화면 열기",
     "mix_run": "만들기 누름",
     "mix_ai": "AI로 새로 만듦",
@@ -142,7 +148,8 @@ def mix_summary(days=30):
 
 
 # 화면에서 눌렀다고만 알려 주는 행동 (복사·공유). 서버에서 일어나는 일이 없어서 브라우저가 따로 알린다.
-CLIENT_EVENTS = {"shop_copy", "share_open", "share_kakao", "share_link", "share_image", "cook_open", "cook_finish"}
+CLIENT_EVENTS = {"shop_copy", "share_open", "share_kakao", "share_link", "share_image", "cook_open", "cook_finish",
+                 "home_mix", "home_pantry", "home_showcase", "home_combo", "home_more"}
 
 
 @bp.post("/events/<name>")

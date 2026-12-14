@@ -1,4 +1,5 @@
 """첫 화면 '인기 믹스 레시피', 인기 1위 믹스 예시, AI 레시피 상세의 원본 링크"""
+import json
 import re
 
 from app.extensions import db
@@ -72,17 +73,25 @@ def test_mix_card_shows_pair_and_badge(app, client, make_user, make_recipe):
 
 def test_sample_board_uses_real_top_mix_or_keeps_example(app, client, make_user, make_recipe):
     html = client.get("/").get_data(as_text=True)
-    assert "믹스 예시" in html and "인기 1위 믹스" not in html  # 레시피가 없으면 예시 그대로
+    assert 'aria-label="믹스 예시"' in html and "버섯 크림 김치볶음밥" in html  # 믹스가 없으면 예시 그대로
     a, kimchi, risotto, egg = setup(app, make_user, make_recipe)
     html = client.get("/").get_data(as_text=True)
-    assert "오늘의 추천 조합" in html and "믹스 예시" not in html and "인기 1위 믹스" not in html
+    assert "오늘의 추천 조합" in html and 'aria-label="믹스 예시"' in html
     top = make_mix(app, make_recipe, a, "대파 달걀 김치볶음밥", kimchi, egg)
     add_fans(app, top, reviews=1)
     make_mix(app, make_recipe, a, "다른 믹스", kimchi, risotto)
+    with app.app_context():  # AI 가 남긴 '무엇을 바꿨나'
+        db.session.get(Recipe, top).ai_note = json.dumps({"changes": [
+            {"type": "keep", "item": "밥"}, {"type": "add", "item": "대파 기름", "reason": "향을 더하려고"},
+            {"type": "quantity", "item": "김치 1컵 → 2/3컵", "reason": "짜지 않게"}, {"type": "order", "item": "달걀 먼저"}]})
+        db.session.commit()
     html = client.get("/").get_data(as_text=True)
-    board = html.split('aria-label="인기 1위 믹스"')[1].split("</div>")[0]
-    assert "대파 달걀 김치볶음밥" in board and f'href="/recipes/{top}"' in board
-    assert f'href="/recipes/{kimchi}">김치볶음밥</a>' in board and f'href="/recipes/{egg}">대파 달걀 덮밥</a>' in board
+    assert 'aria-label="믹스 예시"' not in html
+    card = html.split('class="rm-showcase"')[1].split("</a>")[0]  # 결과(C)를 먼저 보여 주는 A + B = C 카드
+    assert f'href="/recipes/{top}"' in card and 'data-track="home_showcase"' in card
+    assert "<span>김치볶음밥</span>" in card and "<span>대파 달걀 덮밥</span>" in card and "<strong>대파 달걀 김치볶음밥</strong>" in card
+    assert "<b>더함</b> 대파 기름 — 향을 더하려고" in card and "<b>양 조절</b> 김치 1컵 → 2/3컵 — 짜지 않게" in card
+    assert "달걀 먼저" not in card and "<b>바꿈</b> 밥" not in card  # 두 가지까지, 그대로 둔 것은 빼고
 
 
 def test_mix_section_only_on_landing(app, client, make_user, make_recipe):

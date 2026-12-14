@@ -153,8 +153,11 @@ def test_home_combos_link_to_mix_with_both_recipes(app, client, make_user, make_
     side = make_recipe(a, "대파 달걀 볶음", category="구이·찜·볶음", ingredients=(("달걀", 2, "개"), ("대파", 1, "대"), ("김치", 50, "g")))
     html = client.get("/").get_data(as_text=True)
     board = html.split("오늘의 추천 조합")[1].split("</section>")[0]
-    assert f"/mix?own={rice}&amp;other={side}" in board or f"/mix?own={side}&amp;other={rice}" in board
-    assert re.search(r'rm-score-badge good"[^>]*>.*?\d+%', board, re.S)
+    assert f"/mix/quick?a={rice}&amp;b={side}" in board or f"/mix/quick?a={side}&amp;b={rice}" in board
+    assert re.search(r'rm-score-badge good"[^>]*>잘 어울려요<', board) and not re.search(r"rm-score-badge[^>]*>\d+%", board)
+    # 결과가 아직 없으면 두 레시피가 골라진 믹스 화면으로
+    quick = client.get(f"/mix/quick?a={rice}&b={side}")
+    assert quick.status_code == 302 and quick.headers["Location"].endswith(f"/mix?own={rice}&other={side}")
     # 링크를 누르면 두 레시피가 골라진 믹스 화면 (로그인 없이)
     page = client.get(f"/mix?own={rice}&other={side}").get_data(as_text=True)
     assert f'name="own" id="own-id" value="{rice}"' in page and f'name="other" id="other-id" value="{side}"' in page

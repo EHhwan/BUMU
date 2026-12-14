@@ -164,6 +164,32 @@ def index():
     return render_template("mix/index.html", **ctx)  # '믹스 화면 열기'는 화면이 실제로 열린 신호(/stats/hit)에서 센다
 
 
+@bp.get("/mix/quick")
+def quick():
+    """첫 화면 '오늘의 추천 조합'을 눌렀을 때: 미리 만들어 둔 AI 결과가 있으면 기다림 없이 바로 결과 화면으로,
+    없으면 두 레시피가 골라진 믹스 화면으로 (거기서 '만들기'). AI 를 부르지 않고, 손님 체험 횟수도 쓰지 않는다."""
+    from .stats import BOT_UA
+    a = db.session.get(Recipe, request.args.get("a", type=int) or 0)
+    b = db.session.get(Recipe, request.args.get("b", type=int) or 0)
+    me = current_user.id if current_user.is_authenticated else None
+    seen = lambda r: r is not None and (r.is_public or (me and r.author_id == me))  # noqa: E731
+    if not seen(a) or not seen(b) or a.id == b.id:
+        return redirect(url_for("mix.index"))
+    servings = min(MAX_MIX_SERVINGS, max(1, a.servings or 2))
+    cached = mix_cache.get(a, b, "", servings) if not BOT_UA.search(request.user_agent.string or "") else None
+    if not cached:
+        return redirect(url_for("mix.index", own=a.id, other=b.id))
+    events.track("mix_quick")
+    srcs = [source_info(a), source_info(b)]
+    if me:
+        d = new_draft("ai_mix", cached, srcs, "")
+        events.log_mix(a, b, "", servings, cached, True, user_id=me, draft_id=d.id)
+        return redirect(url_for("mix.draft", draft_id=d.id))
+    d = guest.new_guest_draft(cached, srcs, "")
+    events.log_mix(a, b, "", servings, cached, True, guest_draft_id=d.id)
+    return redirect(url_for("mix.guest_draft", gid=d.id, t=d.token))
+
+
 @bp.route("/mix/pairing")
 def pairing():
     """레시피를 고를 때마다 화면이 부르는 예상 궁합 (AI 사용 없음).

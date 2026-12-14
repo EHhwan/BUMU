@@ -6,78 +6,77 @@
 
 {% block content %}
 {% if landing %}
-{# 첫 화면: ① 무엇을 하는 곳인지 + 할 일 하나(섞어 보기) ② 오늘의 추천 조합(예상 궁합) ③ 이번 주 인기 ④ 인기 믹스 #}
+{# 첫 화면: ① 무엇을 하는 곳인지 + 할 일 하나(섞어 보기) ② 실제 믹스 결과 예시 (A + B = C) ③ 오늘의 추천 조합 (결과가 준비된 것은 바로 결과로) #}
+{% set best = mixes[0] if mixes and mixes[0].sources|length >= 2 else None %}
 <section class="rm-hero rm-hero-front" aria-labelledby="hero-title">
   <div>
     <div class="rm-eyebrow">{{ SERVICE_NAME }} · {{ SERVICE_TAGLINE }}</div>
     <h1 id="hero-title">두 레시피를 골라,<br>새로운 한 끼로.</h1>
     <p>AI가 두 레시피의 재료·양념·순서를 맞춰 하나로 합치고, 무엇을 왜 바꿨는지 알려 줘요. 로그인 없이 바로 해 볼 수 있어요.</p>
     <div class="rm-actions">
-      <a class="rm-btn rm-btn-hero" href="{{ url_for('mix.index') }}">두 레시피 섞어 보기 <span aria-hidden="true">↗</span></a>
-      <a class="rm-btn rm-btn-secondary" href="{{ url_for('pantry.index') }}">냉장고 재료로 찾기</a>
+      <a class="rm-btn rm-btn-hero" href="{{ url_for('mix.index') }}" data-track="home_mix">두 레시피 섞어 보기 <span aria-hidden="true">↗</span></a>
+      <a class="rm-btn rm-btn-secondary" href="{{ url_for('pantry.index') }}" data-track="home_pantry">냉장고 재료로 찾기</a>
     </div>
-    <ul class="rm-hero-facts">
-      <li><b>{{ '{:,}'.format(totals.user) }}</b>회원 레시피</li>
-      <li><b>{{ '{:,}'.format(totals.ai) }}</b>AI 레시피</li>
-      <li><a href="{{ url_for('main.index', source='public') }}"><b>{{ '{:,}'.format(totals.public) }}</b>공공 레시피</a></li>
-      <li><b>%</b>고르면 바로 보이는 예상 궁합</li>
-    </ul>
   </div>
-  {% set best = mixes[0] if mixes and mixes[0].sources|length >= 2 else None %}
-  {% if combos %}
-  <div class="rm-combo-board">
-    <div class="rm-eyebrow">오늘의 추천 조합</div>
-    <p class="rm-small rm-muted mt-1">예상 궁합이 높은 두 레시피예요. 누르면 두 레시피가 골라진 채로 믹스 화면이 열려요.</p>
-    <ul class="rm-combo-list">
-      {% for c in combos %}
-      <li><a class="rm-combo" href="{{ url_for('mix.index', own=c.a.id, other=c.b.id) }}">
-        <span class="rm-combo-thumbs" aria-hidden="true">{% for r in (c.a, c.b) %}{% set img = recipe_image(r) %}<img src="{{ img.src }}" {% if not img.is_default %}data-fallback="{{ img.fallback }}" {% endif %}alt="" width="52" height="52" loading="lazy" decoding="async">{% endfor %}</span>
-        <span class="rm-combo-text"><strong>{{ c.a.title }}</strong><span><b aria-hidden="true">＋</b> {{ c.b.title }}</span></span>
-        <span class="rm-score-badge {{ c.level }}" title="예상 궁합 · {{ c.label }}"><span class="rm-sr-only">예상 궁합 </span>{{ c.score }}%</span>
-      </a></li>
-      {% endfor %}
-    </ul>
+
+  <div class="rm-hero-side">
+    {# ② 결과를 먼저 보여 준다: 누르지 않아도 '이런 걸 해 주는구나'가 보이게 #}
     {% if best %}
-    <div class="rm-combo-best" aria-label="인기 1위 믹스">
-      <span class="rm-badge rm-badge-ai">인기 1위 믹스</span>
-      <a class="rm-combo-best-title" href="{{ url_for('recipes.detail', recipe_id=best.id) }}">{{ best.title }} →</a>
-      <span class="rm-small rm-muted">{% for s in best.sources[:2] %}{% if s.source_recipe and s.source_recipe.is_public %}<a href="{{ url_for('recipes.detail', recipe_id=s.source_recipe_id) }}">{{ s.source_title }}</a>{% else %}{{ s.source_title }}{% endif %}{% if loop.first %} + {% endif %}{% endfor %}</span>
+    {% set s1, s2 = best.sources[0], best.sources[1] %}
+    {% set info = best.ai_info %}
+    {% set shown = (info.changes or [])|rejectattr('type', 'equalto', 'keep')|list %}
+    <a class="rm-showcase" href="{{ url_for('recipes.detail', recipe_id=best.id) }}" data-track="home_showcase" aria-label="믹스 예시: {{ s1.source_title }} 더하기 {{ s2.source_title }}는 {{ best.title }}">
+      <span class="rm-eyebrow">이렇게 섞여요</span>
+      <span class="rm-show-eq" aria-hidden="true">
+        {% for s in (s1, s2) %}
+        <span class="rm-show-src">{% if s.source_recipe %}{% set img = recipe_image(s.source_recipe) %}<img src="{{ img.src }}" {% if not img.is_default %}data-fallback="{{ img.fallback }}" {% endif %}alt="" width="40" height="40" loading="lazy" decoding="async">{% endif %}<span>{{ s.source_title }}</span></span>
+        {% if loop.first %}<b class="rm-show-op">+</b>{% endif %}
+        {% endfor %}
+      </span>
+      <span class="rm-show-result">
+        {% set img = recipe_image(best) %}<img src="{{ img.src }}" {% if not img.is_default %}data-fallback="{{ img.fallback }}" {% endif %}alt="" width="96" height="96" loading="lazy" decoding="async">
+        <span class="rm-show-body">
+          <span class="rm-badge rm-badge-ai">AI 믹스 결과</span>
+          <strong>{{ best.title }}</strong>
+          {% if best.description %}<span class="rm-show-desc">{{ best.description }}</span>{% endif %}
+        </span>
+      </span>
+      {% if shown %}
+      <span class="rm-show-changes">
+        {% for c in shown[:2] %}<span><b>{{ {'add': '더함', 'remove': '뺌', 'quantity': '양 조절', 'order': '순서'}.get(c.type, '바꿈') }}</b> {{ c.item }}{% if c.reason %} — {{ c.reason }}{% endif %}</span>{% endfor %}
+      </span>
+      {% endif %}
+      <span class="rm-show-go">결과 레시피 보기 →</span>
+    </a>
+    {% else %}
+    <div class="rm-showcase" aria-label="믹스 예시">
+      <span class="rm-eyebrow">이렇게 섞여요</span>
+      <span class="rm-show-eq"><span class="rm-show-src"><span>김치볶음밥</span></span><b class="rm-show-op" aria-hidden="true">+</b><span class="rm-show-src"><span>버섯 크림 리소토</span></span></span>
+      <span class="rm-show-result"><span class="rm-show-body"><span class="rm-badge rm-badge-ai">AI 믹스 결과</span><strong>버섯 크림 김치볶음밥</strong>
+        <span class="rm-show-desc">김치의 산미에 크림의 부드러움을 더한 한 그릇</span></span></span>
+      <span class="rm-show-changes"><span><b>더함</b> 우유·버섯 — 김치의 신맛을 부드럽게</span><span><b>양 조절</b> 김치 1컵 → 2/3컵 — 크림 맛이 묻히지 않게</span></span>
     </div>
     {% endif %}
-    <a class="rm-combo-more" href="{{ url_for('mix.index') }}">다른 조합 직접 고르기 →</a>
-    <a class="rm-challenge-link" href="{{ url_for('challenge.index') }}" {{ 'data-soon' if not challenge_open() and not is_admin() }}>🏆 주간 믹스 챌린지 <span>{{ '참가하기 →' if challenge_open() else '준비 중' }}</span></a>
-  </div>
-  {% elif best %}
-  {# 추천할 조합이 없을 때: 실제 인기 1위 믹스 #}
-  <div class="rm-sample-board" aria-label="인기 1위 믹스">
-    <div class="rm-eyebrow">인기 1위 믹스</div>
-    <div class="rm-pair">
-      {% for s in best.sources[:2] %}
-      <div class="rm-note">
-        <div class="rm-small rm-muted">원본 레시피 · {{ s.author_label }}</div>
-        <h3>{% if s.source_recipe and s.source_recipe.is_public %}<a href="{{ url_for('recipes.detail', recipe_id=s.source_recipe_id) }}">{{ s.source_title }}</a>{% else %}{{ s.source_title }}{% endif %}</h3>
-        {% if s.source_recipe %}<div class="rm-small rm-muted mt-1">{{ s.source_recipe.ingredients[:3]|map(attribute='name')|join(' · ') }}</div>{% endif %}
-      </div>
-      {% if loop.first %}<span aria-hidden="true">＋</span>{% endif %}
-      {% endfor %}
+
+    {% if combos %}
+    <div class="rm-combo-board">
+      <div class="rm-eyebrow">오늘의 추천 조합</div>
+      <p class="rm-small rm-muted mt-1">잘 어울리는 두 레시피예요. 누르면 섞은 결과를 볼 수 있어요.</p>
+      <ul class="rm-combo-list">
+        {% for c in combos %}
+        <li><a class="rm-combo" href="{{ url_for('mix.quick', a=c.a.id, b=c.b.id) }}" rel="nofollow" data-track="home_combo">
+          <span class="rm-combo-thumbs" aria-hidden="true">{% for r in (c.a, c.b) %}{% set img = recipe_image(r) %}<img src="{{ img.src }}" {% if not img.is_default %}data-fallback="{{ img.fallback }}" {% endif %}alt="" width="52" height="52" loading="lazy" decoding="async">{% endfor %}</span>
+          <span class="rm-combo-text"><strong>{{ c.a.title }}</strong><span><b aria-hidden="true">＋</b> {{ c.b.title }}</span></span>
+          {% if c.ready %}<span class="rm-combo-go">결과 보기 <span aria-hidden="true">→</span></span>
+          {% else %}<span class="rm-score-badge {{ c.level }}" title="예상 궁합 {{ c.score }}%">{{ c.label }}</span>{% endif %}
+        </a></li>
+        {% endfor %}
+      </ul>
+      <a class="rm-combo-more" href="{{ url_for('mix.index') }}" data-track="home_more">다른 조합 직접 고르기 →</a>
+      {% if challenge_open() %}<a class="rm-challenge-link" href="{{ url_for('challenge.index') }}">🏆 주간 믹스 챌린지 <span>참가하기 →</span></a>{% endif %}
     </div>
-    <a class="rm-result-note rm-result-link" href="{{ url_for('recipes.detail', recipe_id=best.id) }}">
-      <span class="rm-badge rm-badge-ai">AI 조합</span><h3 class="mt-2">{{ best.title }}</h3>
-      {% if best.description %}<p class="rm-small mt-1 rm-muted">{{ best.description }}</p>{% endif %}
-      <span class="rm-small rm-feature-go">레시피 보기 →</span>
-    </a>
+    {% endif %}
   </div>
-  {% else %}
-  <div class="rm-sample-board" aria-label="믹스 예시">
-    <div class="rm-eyebrow">믹스 예시</div>
-    <div class="rm-pair">
-      <div class="rm-note"><div class="rm-small rm-muted">내 레시피</div><h3>김치볶음밥</h3><div class="rm-small rm-muted mt-1">김치 · 밥 · 대파</div></div>
-      <span aria-hidden="true">＋</span>
-      <div class="rm-note"><div class="rm-small rm-muted">다른 사람의 레시피</div><h3>버섯 크림 리소토</h3><div class="rm-small rm-muted mt-1">버섯 · 우유 · 치즈</div></div>
-    </div>
-    <div class="rm-result-note"><span class="rm-badge rm-badge-ai">AI 조합</span><h3 class="mt-2">버섯 크림 김치볶음밥</h3><p class="rm-small mt-1 rm-muted">김치의 산미에 크림의 부드러움을 더한 조합</p></div>
-  </div>
-  {% endif %}
 </section>
 {% endif %}
 
